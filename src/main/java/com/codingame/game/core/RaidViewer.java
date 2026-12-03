@@ -52,7 +52,8 @@ public final class RaidViewer {
     // Left Hero Cards (up to 3 heroes)
     private final List<Rectangle> heroCards = new ArrayList<>();
     private final List<Text> heroTitles = new ArrayList<>();
-    private final List<Text> heroStats = new ArrayList<>();
+    private final List<Text> heroStatsRow1 = new ArrayList<>();
+    private final List<Text> heroStatsRow2 = new ArrayList<>();
 
     // Right Overlord Panel
     private Text overlordStatsText;
@@ -208,36 +209,51 @@ public final class RaidViewer {
         for (int i = 0; i < state.heroes.size(); i++) {
             Hero h = state.heroes.get(i);
             int cy = MAP_Y + 72 + i * (cardH + 16);
+
+            graphic.createSprite()
+                .setImage(cardPortraitFor(h.sprite, h.archetype))
+                .setX(37).setY(cy + 3)
+                .setBaseWidth(340).setBaseHeight(cardH - 6)
+                .setZIndex(3);
+            entityCount++;
+
             Rectangle card = graphic.createRectangle()
                 .setX(34).setY(cy).setWidth(346).setHeight(cardH)
-                .setFillColor(0x1e293b).setFillAlpha(0.92)
-                .setLineColor(0x60a5fa).setLineWidth(2)
-                .setZIndex(3);
+                .setFillColor(0x1e293b).setFillAlpha(0.15)
+                .setLineColor(0x60a5fa).setLineWidth(3)
+                .setZIndex(4);
             heroCards.add(card);
             entityCount++;
 
             graphic.createSprite()
-                .setImage(h.sprite)
-                .setX(34 + 346 - 44).setY(cy + 44)
-                .setAnchor(0.5)
-                .setBaseWidth(60).setBaseHeight(60)
+                .setImage("hud_hero_icons.png")
+                .setX(37).setY(cy + 138)
+                .setBaseWidth(340).setBaseHeight(114)
                 .setZIndex(4);
             entityCount++;
 
             Text title = graphic.createText("H" + h.id + " " + h.archetype + "\n[" + h.skill + "]")
-                .setX(48).setY(cy + 16)
-                .setFontFamily("Lato").setFontSize(18).setFontWeight(Text.FontWeight.BOLD)
-                .setFillColor(0xf8fafc)
-                .setZIndex(4);
+                .setX(46).setY(cy + 10)
+                .setFontFamily("Lato").setFontSize(17).setFontWeight(Text.FontWeight.BOLDER)
+                .setFillColor(0xf8fafc).setStrokeColor(0x000000).setStrokeThickness(4)
+                .setZIndex(5);
             heroTitles.add(title);
             entityCount++;
 
-            Text stats = graphic.createText("")
-                .setX(48).setY(cy + 76)
-                .setFontFamily("Lato").setFontSize(17)
-                .setFillColor(0xcbd5e1)
-                .setZIndex(4);
-            heroStats.add(stats);
+            Text row1 = graphic.createText("")
+                .setX(82).setY(cy + 168).setAnchorY(0.5)
+                .setFontFamily("Courier New").setFontSize(16).setFontWeight(Text.FontWeight.BOLDER)
+                .setFillColor(0xf8fafc).setStrokeColor(0x000000).setStrokeThickness(3)
+                .setZIndex(5);
+            heroStatsRow1.add(row1);
+            entityCount++;
+
+            Text row2 = graphic.createText("")
+                .setX(82).setY(cy + 222).setAnchorY(0.5)
+                .setFontFamily("Courier New").setFontSize(16).setFontWeight(Text.FontWeight.BOLDER)
+                .setFillColor(0xf8fafc).setStrokeColor(0x000000).setStrokeThickness(3)
+                .setZIndex(5);
+            heroStatsRow2.add(row2);
             entityCount++;
         }
     }
@@ -454,25 +470,26 @@ public final class RaidViewer {
         entityCount++;
 
         int slotW = (MAP_W - 28) / state.allTiles.size();
-        int tilePortraitSize = Math.min(54, Math.max(38, slotW - 28));
+        int cardW = slotW - 10;
         for (RiverTile tile : state.allTiles) {
+            Sprite tilePortrait = graphic.createSprite()
+                .setImage(cardPortraitFor(tile.sprite, tile.unitType))
+                .setX(3).setY(3)
+                .setBaseWidth(cardW - 6).setBaseHeight(130);
+
             Rectangle rect = graphic.createRectangle()
-                .setX(0).setY(0).setWidth(slotW - 10).setHeight(136)
-                .setFillColor(0x1e293b).setLineColor(0x94a3b8).setLineWidth(2);
+                .setX(0).setY(0).setWidth(cardW).setHeight(136)
+                .setFillColor(0x1e293b).setFillAlpha(0.20)
+                .setLineColor(0x94a3b8).setLineWidth(3);
             riverTileRects.add(rect);
 
-            Sprite tilePortrait = graphic.createSprite()
-                .setImage(tile.sprite)
-                .setX((slotW - 10) / 2).setY(36).setAnchor(0.5)
-                .setBaseWidth(tilePortraitSize).setBaseHeight(tilePortraitSize);
-
             Text label = graphic.createText(tile.unitType)
-                .setX((slotW - 10) / 2).setY(98).setAnchor(0.5)
-                .setFontFamily("Lato").setFontSize(14).setFontWeight(Text.FontWeight.BOLD)
-                .setFillColor(0xffffff);
+                .setX(cardW / 2).setY(102).setAnchor(0.5)
+                .setFontFamily("Lato").setFontSize(14).setFontWeight(Text.FontWeight.BOLDER)
+                .setFillColor(0xffffff).setStrokeColor(0x000000).setStrokeThickness(3);
             riverTileTexts.add(label);
 
-            Group tg = graphic.createGroup(rect, tilePortrait, label)
+            Group tg = graphic.createGroup(tilePortrait, rect, label)
                 .setY(RIVER_Y + 46).setZIndex(6);
             riverTileGroups.add(tg);
             entityCount += 4;
@@ -746,14 +763,16 @@ public final class RaidViewer {
         for (int i = 0; i < state.heroes.size(); i++) {
             Hero h = state.heroes.get(i);
             Rectangle card = heroCards.get(i);
-            card.setFillColor(h.alive ? 0x1e293b : 0x2b1215)
+            card.setFillColor(h.alive ? 0x0f172a : 0x450a0a)
+                .setFillAlpha(h.alive ? 0.12 : 0.62)
                 .setLineColor(h.carryingCaptive ? 0xfacc15 : (h.alive ? 0x60a5fa : 0xef4444));
-            String stanceStr = h.alive ? (h.stance == GameConstants.STANCE_REST ? "MOON:REST" : "SUN:ACTIVE") : "DEAD";
-            heroTitles.get(i).setText("H" + h.id + " " + h.archetype + "\n(" + stanceStr + ")");
-            heroStats.get(i).setText(String.format(
-                "Zone: %d | Skill: %s%nZED(Res): %d | ZF(Fat): %d%nZB(Wnd): %d / %d%nArmor: %d | FreeMove: %d%nExert (M/R): %d / %d",
-                h.zone, h.skill, h.reserve, h.fatigue, h.wounds, h.totalGems,
-                h.armor, h.freeMove, h.exertMelee, h.exertRanged));
+            String stanceStr = h.alive ? (h.stance == GameConstants.STANCE_REST ? "REST" : "ACTIVE") : "DEAD";
+            heroTitles.get(i).setText(String.format("H%d %s (%s)\nZone %d | %s",
+                h.id, h.archetype, stanceStr, h.zone, h.skill));
+            heroStatsRow1.get(i).setText(String.format("%-11d%-11d%s",
+                h.reserve, h.fatigue, h.wounds + "/" + h.totalGems));
+            heroStatsRow2.get(i).setText(String.format("%-11d%-11d%s",
+                h.armor, h.freeMove, h.exertMelee + "/" + h.exertRanged));
         }
     }
 
@@ -897,11 +916,13 @@ public final class RaidViewer {
                 .setX(x, Curve.EASE_IN_AND_OUT)
                 .setVisible(true);
 
-            int fillColor = tile.state == GameConstants.TILE_DEAD ? 0x334155
-                : (tile.state == GameConstants.TILE_SLUMBERING ? 0x312e81 : 0x1e293b);
+            int fillColor = tile.state == GameConstants.TILE_DEAD ? 0x1e293b
+                : (tile.state == GameConstants.TILE_SLUMBERING ? 0x312e81 : 0x0f172a);
+            double fillAlpha = tile.state == GameConstants.TILE_DEAD ? 0.68
+                : (tile.state == GameConstants.TILE_SLUMBERING ? 0.52 : 0.16);
             int borderColor = "BOSS".equals(tile.unitType) ? 0xc084fc
                 : ("EVENT".equals(tile.unitType) ? 0xfbbf24 : 0xef4444);
-            riverTileRects.get(tileId).setFillColor(fillColor).setLineColor(borderColor);
+            riverTileRects.get(tileId).setFillColor(fillColor).setFillAlpha(fillAlpha).setLineColor(borderColor);
 
             String aliveStr = tile.maxModels > 0
                 ? (engine.countAliveModelsOnTile(tileId) + "/" + tile.maxModels)
@@ -939,6 +960,14 @@ public final class RaidViewer {
             case GameConstants.ZONE_REINFORCEMENT -> 0x7f1d1d;
             default -> 0x1f2937;
         };
+    }
+
+    private static String cardPortraitFor(String tokenSprite, String unitType) {
+        if ("EVENT".equals(unitType)) return "card_event.jpg";
+        if (tokenSprite != null && tokenSprite.startsWith("token_") && tokenSprite.endsWith(".png")) {
+            return "card_" + tokenSprite.substring(6, tokenSprite.length() - 4) + ".jpg";
+        }
+        return "card_guard.jpg";
     }
 
     private static String zoneTypeName(Zone z) {
