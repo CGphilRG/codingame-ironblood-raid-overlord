@@ -26,6 +26,7 @@ public final class RaidModels {
         public final List<Integer> neighbors = new ArrayList<>();
         public boolean hutSearched = false;
         public boolean hasChest = false;
+        public int groundItem = GameConstants.ITEM_NONE;
 
         public Zone(int id, int gx, int gy, int type) {
             this.id = id;
@@ -47,9 +48,10 @@ public final class RaidModels {
         public int fatigue;
         public int wounds;
         public final int freeMove;
-        public final int meleeTier;
+        public final int baseMeleeTier;
+        public int meleeTier;
         public final int rangedTier;
-        public final int armor;
+        public int armor;
         public final int exertMove;
         public final int exertMelee;
         public final int exertRanged;
@@ -60,6 +62,7 @@ public final class RaidModels {
         public boolean alive = true;
         public int stance = GameConstants.STANCE_ACTIVE;
         public boolean carryingCaptive = false;
+        public int carriedItem = GameConstants.ITEM_NONE;
 
         // Per-turn expenditure trackers
         public int freeMoveLeft = 0;
@@ -78,6 +81,7 @@ public final class RaidModels {
             this.reserve = tpl.totalGems - clampedFatigue;
             this.wounds = 0;
             this.freeMove = tpl.freeMove;
+            this.baseMeleeTier = tpl.meleeTier;
             this.meleeTier = tpl.meleeTier;
             this.rangedTier = tpl.rangedTier;
             this.armor = tpl.armor;
@@ -99,6 +103,11 @@ public final class RaidModels {
 
         public int remainingGems() {
             return reserve + fatigue;
+        }
+
+        public int carryWeight() {
+            return (carryingCaptive ? GameConstants.WEIGHT_CAPTIVE : 0)
+                + (carriedItem != GameConstants.ITEM_NONE ? GameConstants.WEIGHT_GEAR : 0);
         }
     }
 

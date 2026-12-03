@@ -52,7 +52,9 @@ public final class RaidViewer {
     // Left Hero Cards (up to 3 heroes)
     private final List<Rectangle> heroCards = new ArrayList<>();
     private final List<Sprite> heroHudSprites = new ArrayList<>();
+    private final List<Sprite> heroCaptiveBadges = new ArrayList<>();
     private final List<Text> heroTitles = new ArrayList<>();
+    private final List<Text> heroGearTexts = new ArrayList<>();
     private final List<Text> heroStatsRow1 = new ArrayList<>();
     private final List<Text> heroStatsRow2 = new ArrayList<>();
 
@@ -62,6 +64,8 @@ public final class RaidViewer {
     private Text overlordStatsRow2;
     private Text overlordWoundsText;
     private Text battleLogText;
+    private final List<Rectangle> turnTrackRects = new ArrayList<>();
+    private final List<Text> turnTrackTexts = new ArrayList<>();
 
     // Map Zone & Prop graphics
     private final List<Group> zoneGroups = new ArrayList<>();
@@ -70,6 +74,9 @@ public final class RaidViewer {
     private final Map<Integer, Sprite> hutMarkerSprites = new HashMap<>();
     private final Map<Integer, Sprite> chestMarkerSprites = new HashMap<>();
     private Group captiveGroup;
+    private static final int MAX_GROUND_MARKERS = 4;
+    private final Group[] groundItemGroups = new Group[MAX_GROUND_MARKERS];
+    private final Text[] groundItemTexts = new Text[MAX_GROUND_MARKERS];
 
     // Mobile unit tokens
     private final List<Group> heroGroups = new ArrayList<>();
@@ -244,6 +251,25 @@ public final class RaidViewer {
             heroTitles.add(title);
             entityCount++;
 
+            Sprite capBadge = graphic.createSprite()
+                .setImage("token_captive.png")
+                .setX(34 + 346 - 26).setY(cy + 26)
+                .setAnchor(0.5)
+                .setBaseWidth(38).setBaseHeight(38)
+                .setVisible(false)
+                .setZIndex(5);
+            heroCaptiveBadges.add(capBadge);
+            entityCount++;
+
+            Text gearTxt = graphic.createText("")
+                .setX(46).setY(cy + 62)
+                .setFontFamily("Lato").setFontSize(14).setFontWeight(Text.FontWeight.BOLDER)
+                .setFillColor(0xfacc15).setStrokeColor(0x000000).setStrokeThickness(3)
+                .setVisible(false)
+                .setZIndex(5);
+            heroGearTexts.add(gearTxt);
+            entityCount++;
+
             Text row1 = graphic.createText("")
                 .setX(82).setY(cy + 168).setAnchorY(0.5)
                 .setFontFamily("Courier New").setFontSize(16).setFontWeight(Text.FontWeight.BOLDER)
@@ -327,6 +353,37 @@ public final class RaidViewer {
             .setFillColor(0xfde68a)
             .setZIndex(4);
         entityCount++;
+
+        graphic.createText("TURN TRACK (OVERLORD WINS: " + state.maxRounds + ")")
+            .setX(1713).setY(MAP_Y + 610).setAnchor(0.5)
+            .setFontFamily("Lato").setFontSize(16).setFontWeight(Text.FontWeight.BOLD)
+            .setFillColor(0xfca5a5)
+            .setZIndex(4);
+        entityCount++;
+
+        int perRow = (state.maxRounds + 1) / 2;
+        int boxW = 60;
+        int boxH = 54;
+        int gap = 8;
+        int startX = 1713 - (perRow * boxW + (perRow - 1) * gap) / 2;
+        for (int r = 0; r < state.maxRounds; r++) {
+            int row = r / perRow;
+            int col = r % perRow;
+            int bx = startX + col * (boxW + gap);
+            int by = MAP_Y + 640 + row * (boxH + 12);
+            Rectangle tr = graphic.createRectangle()
+                .setX(bx).setY(by).setWidth(boxW).setHeight(boxH)
+                .setFillColor(0x0f172a).setLineColor(0x7f1d1d).setLineWidth(2)
+                .setZIndex(3);
+            turnTrackRects.add(tr);
+            Text tt = graphic.createText(String.valueOf(r + 1))
+                .setX(bx + boxW / 2).setY(by + boxH / 2).setAnchor(0.5)
+                .setFontFamily("Lato").setFontSize(22).setFontWeight(Text.FontWeight.BOLDER)
+                .setFillColor(0xfca5a5)
+                .setZIndex(4);
+            turnTrackTexts.add(tt);
+            entityCount += 2;
+        }
     }
 
     private void createZoneGrid(RaidState state) {
@@ -430,6 +487,20 @@ public final class RaidViewer {
         captiveGroup = graphic.createGroup(capRing, capSprite).setZIndex(14).setVisible(false);
         tooltips.setTooltipText(captiveGroup, "Captive (Objective)");
         entityCount += 3;
+
+        for (int i = 0; i < MAX_GROUND_MARKERS; i++) {
+            Rectangle plate = graphic.createRectangle()
+                .setX(-34).setY(-14).setWidth(68).setHeight(28)
+                .setFillColor(0x451a03).setFillAlpha(0.90)
+                .setLineColor(0xf59e0b).setLineWidth(2);
+            Text gt = graphic.createText("GEAR")
+                .setAnchor(0.5)
+                .setFontFamily("Lato").setFontSize(12).setFontWeight(Text.FontWeight.BOLDER)
+                .setFillColor(0xfef08a);
+            groundItemTexts[i] = gt;
+            groundItemGroups[i] = graphic.createGroup(plate, gt).setZIndex(5).setVisible(false);
+            entityCount += 3;
+        }
     }
 
     private void createUnitTokens(RaidState state) {
@@ -807,6 +878,14 @@ public final class RaidViewer {
                 h.reserve, h.fatigue, h.wounds + "/" + h.totalGems));
             heroStatsRow2.get(i).setText(String.format("%-11d%-11d%s",
                 h.armor, h.freeMove, h.exertMelee + "/" + h.exertRanged));
+            heroCaptiveBadges.get(i).setVisible(h.carryingCaptive);
+            if (h.carriedItem != GameConstants.ITEM_NONE) {
+                heroGearTexts.get(i)
+                    .setText(h.carriedItem == GameConstants.ITEM_WEAPON ? "GEAR: SWORD (+1 MELEE)" : "GEAR: SHIELD (+1 ARMOR)")
+                    .setVisible(true);
+            } else {
+                heroGearTexts.get(i).setVisible(false);
+            }
             tooltips.setTooltipText(heroHudSprites.get(i), String.format(
                 "Hero H%d (%s) Icon Legend:%nBlue Gem: Reserve (%d) | Amber Gem: Fatigue (%d) | Blood Drop: Wounds (%d/%d)%nShield: Armor (%d) | Winged Boot: FreeMove (%d) | Swords: Exert M/R (%d/%d)",
                 h.id, h.archetype, h.reserve, h.fatigue, h.wounds, h.totalGems,
@@ -833,6 +912,24 @@ public final class RaidViewer {
             note = "";
         }
         battleLogText.setText(note.length() > 28 ? note.substring(0, 28) : note);
+
+        for (int r = 0; r < turnTrackRects.size(); r++) {
+            int roundNum = r + 1;
+            Rectangle rect = turnTrackRects.get(r);
+            Text txt = turnTrackTexts.get(r);
+            if (roundNum < state.round) {
+                rect.setFillColor(0x1e293b).setLineColor(0x475569).setLineWidth(2);
+                txt.setFillColor(0x64748b);
+            } else if (roundNum == state.round) {
+                rect.setFillColor(0x991b1b).setLineColor(0xfacc15).setLineWidth(3);
+                txt.setFillColor(0xfef08a);
+            } else {
+                rect.setFillColor(0x0f172a)
+                    .setLineColor(roundNum == state.maxRounds ? 0xd97706 : 0x7f1d1d)
+                    .setLineWidth(roundNum == state.maxRounds ? 3 : 2);
+                txt.setFillColor(roundNum == state.maxRounds ? 0xfbbf24 : 0xfca5a5);
+            }
+        }
     }
 
     private void refreshZonesAndProps(RaidState state) {
@@ -851,6 +948,24 @@ public final class RaidViewer {
             if (cm != null) {
                 cm.setImage(z.hasChest ? "chest_closed.png" : "chest_open.png");
             }
+        }
+
+        int gIdx = 0;
+        for (Zone z : state.zones) {
+            if (z.groundItem != GameConstants.ITEM_NONE && gIdx < MAX_GROUND_MARKERS) {
+                String label = (z.groundItem == GameConstants.ITEM_WEAPON) ? "SWORD" : "SHIELD";
+                groundItemTexts[gIdx].setText(label);
+                groundItemGroups[gIdx]
+                    .setX(zoneCenterX(state, z.gx) + cellW / 5, Curve.IMMEDIATE)
+                    .setY(zoneCenterY(state, z.gy) + cellH / 4, Curve.IMMEDIATE)
+                    .setVisible(true);
+                tooltips.setTooltipText(groundItemGroups[gIdx],
+                    "Dropped Gear: " + label + " (use MANIP to equip)");
+                gIdx++;
+            }
+        }
+        for (int i = gIdx; i < MAX_GROUND_MARKERS; i++) {
+            groundItemGroups[i].setVisible(false);
         }
     }
 
@@ -871,6 +986,12 @@ public final class RaidViewer {
             } else {
                 captiveGroup.setVisible(false);
             }
+        } else if (state.captiveState == GameConstants.CAPTIVE_ESCAPED && state.exitZone >= 0) {
+            Zone exitZ = state.zones.get(state.exitZone);
+            captiveGroup
+                .setX(zoneCenterX(state, exitZ.gx) + cellW / 5, Curve.EASE_IN_AND_OUT)
+                .setY(zoneCenterY(state, exitZ.gy), Curve.EASE_IN_AND_OUT)
+                .setVisible(true);
         } else {
             captiveGroup.setVisible(false);
         }

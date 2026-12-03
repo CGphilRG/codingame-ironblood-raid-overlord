@@ -130,7 +130,9 @@ public final class HeroAI {
             if (manipGemsLeft >= 1 && simHeroReserve[h.id] >= 1) {
                 boolean canSearch = endZone.type == GameConstants.ZONE_HUT && !simSearchedHuts.contains(endZone.id) && !simCaptiveCarried;
                 boolean canPickDropped = state.captiveState == GameConstants.CAPTIVE_DROPPED && simCaptiveZone == endZone.id;
-                boolean canChest = endZone.hasChest && !simLootedChests.contains(endZone.id) && (!bossAlive || endZone.id != state.sanctumZone);
+                boolean canChest = endZone.hasChest && !simLootedChests.contains(endZone.id)
+                    && (simHeroReserve[h.id] >= 2 || !bossAlive || endZone.id == state.exitZone)
+                    && (!bossAlive || endZone.id != state.sanctumZone);
                 if (canSearch || canPickDropped || canChest) {
                     cmds.add("MANIP " + h.id);
                     if (canSearch) simSearchedHuts.add(endZone.id);

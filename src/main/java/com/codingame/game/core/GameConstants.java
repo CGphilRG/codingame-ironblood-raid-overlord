@@ -59,6 +59,15 @@ public final class GameConstants {
     public static final int HERO_ACTIVE_RECOVER = 2;
     public static final int HERO_REST_RECOVER = 5;
 
+    // Chest loot items & Conan-inspired encumbrance weights
+    public static final int ITEM_NONE = 0;
+    public static final int ITEM_WEAPON = 1; // +1 meleeTier (up to TIER_RED), weight 2
+    public static final int ITEM_SHIELD = 2; // +1 armor, weight 2
+    public static final int ITEM_POTION = 3; // instant heal/recovery (+2 wounds->fatigue or fatigue->reserve), weight 0
+    public static final int HERO_MAX_CARRY_WEIGHT = 4;
+    public static final int WEIGHT_CAPTIVE = 3;
+    public static final int WEIGHT_GEAR = 2;
+
     /**
      * Computes deterministic combat hits for the given weapon tier and committed gems.
      */
