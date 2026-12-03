@@ -69,10 +69,12 @@ public class Referee extends AbstractReferee {
         }
 
         if (engine.areHeroesVictorious()) {
-            viewer.refreshState(false, true);
             int score = engine.computeOverlordScore();
+            String msg = "Heroes defeated the Boss and escaped with the Captive!";
+            viewer.refreshState(false, true);
+            viewer.showEndBanner(false, msg);
             gameManager.putMetadata("Score", score);
-            gameManager.loseGame("Heroes defeated the Boss and escaped with the Captive!");
+            gameManager.loseGame(msg);
             return;
         }
 
@@ -90,10 +92,12 @@ public class Referee extends AbstractReferee {
             String cmd = player.getOutputs().get(0).trim();
             engine.executeOverlordTurn(cmd, overlordLogs);
         } catch (TimeoutException e) {
+            viewer.showEndBanner(false, "Overlord timed out!");
             gameManager.putMetadata("Score", 0);
             gameManager.loseGame("Overlord timed out!");
             return;
         } catch (IllegalArgumentException badCmd) {
+            viewer.showEndBanner(false, "Invalid Overlord command: " + badCmd.getMessage());
             gameManager.putMetadata("Score", 0);
             gameManager.loseGame("Invalid Overlord command: " + badCmd.getMessage());
             return;
@@ -107,12 +111,16 @@ public class Referee extends AbstractReferee {
 
         if (engine.areAllHeroesDead()) {
             int score = engine.computeOverlordScore();
+            String msg = "Overlord annihilated the raiding party! Score: " + score;
+            viewer.showEndBanner(true, msg);
             gameManager.putMetadata("Score", score);
-            gameManager.winGame("Overlord annihilated the raiding party! Score: " + score);
+            gameManager.winGame(msg);
         } else if (round >= state.maxRounds) {
             int score = engine.computeOverlordScore();
+            String msg = "Overlord held the fortress until dark! Score: " + score;
+            viewer.showEndBanner(true, msg);
             gameManager.putMetadata("Score", score);
-            gameManager.winGame("Overlord held the fortress until dark! Score: " + score);
+            gameManager.winGame(msg);
         }
     }
 }
