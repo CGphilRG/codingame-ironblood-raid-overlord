@@ -51,13 +51,16 @@ public final class RaidViewer {
 
     // Left Hero Cards (up to 3 heroes)
     private final List<Rectangle> heroCards = new ArrayList<>();
+    private final List<Sprite> heroHudSprites = new ArrayList<>();
     private final List<Text> heroTitles = new ArrayList<>();
     private final List<Text> heroStatsRow1 = new ArrayList<>();
     private final List<Text> heroStatsRow2 = new ArrayList<>();
 
     // Right Overlord Panel
-    private Text overlordStatsText;
-    private Text overlordRiverNoteText;
+    private Sprite overlordHudSprite;
+    private Text overlordStatsRow1;
+    private Text overlordStatsRow2;
+    private Text overlordWoundsText;
     private Text battleLogText;
 
     // Map Zone & Prop graphics
@@ -225,11 +228,12 @@ public final class RaidViewer {
             heroCards.add(card);
             entityCount++;
 
-            graphic.createSprite()
+            Sprite hud = graphic.createSprite()
                 .setImage("hud_hero_icons.png")
                 .setX(37).setY(cy + 138)
                 .setBaseWidth(340).setBaseHeight(114)
                 .setZIndex(4);
+            heroHudSprites.add(hud);
             entityCount++;
 
             Text title = graphic.createText("H" + h.id + " " + h.archetype + "\n[" + h.skill + "]")
@@ -273,22 +277,52 @@ public final class RaidViewer {
             .setZIndex(4);
         entityCount++;
 
-        overlordStatsText = graphic.createText("")
-            .setX(1542).setY(MAP_Y + 68)
-            .setFontFamily("Lato").setFontSize(19)
-            .setFillColor(0xfecaca)
+        int cardTop = MAP_Y + 72;
+        graphic.createSprite()
+            .setImage("card_overlord.jpg")
+            .setX(1543).setY(cardTop)
+            .setBaseWidth(340).setBaseHeight(354)
+            .setZIndex(3);
+        entityCount++;
+
+        graphic.createRectangle()
+            .setX(1540).setY(cardTop - 3).setWidth(346).setHeight(360)
+            .setFillColor(0x0f172a).setFillAlpha(0.12)
+            .setLineColor(0xef4444).setLineWidth(3)
             .setZIndex(4);
         entityCount++;
 
-        overlordRiverNoteText = graphic.createText("")
-            .setX(1542).setY(MAP_Y + 310)
-            .setFontFamily("Lato").setFontSize(17)
-            .setFillColor(0xe2e8f0)
+        int hudTop = cardTop + 236;
+        overlordHudSprite = graphic.createSprite()
+            .setImage("hud_overlord_icons.png")
+            .setX(1543).setY(hudTop)
+            .setBaseWidth(340).setBaseHeight(114)
             .setZIndex(4);
         entityCount++;
 
-        battleLogText = graphic.createText("Turn Log: Ready")
-            .setX(1542).setY(MAP_Y + 610)
+        overlordStatsRow1 = graphic.createText("")
+            .setX(1588).setY(hudTop + 30).setAnchorY(0.5)
+            .setFontFamily("Courier New").setFontSize(16).setFontWeight(Text.FontWeight.BOLDER)
+            .setFillColor(0xf8fafc).setStrokeColor(0x000000).setStrokeThickness(3)
+            .setZIndex(5);
+        entityCount++;
+
+        overlordStatsRow2 = graphic.createText("")
+            .setX(1588).setY(hudTop + 84).setAnchorY(0.5)
+            .setFontFamily("Courier New").setFontSize(16).setFontWeight(Text.FontWeight.BOLDER)
+            .setFillColor(0xf8fafc).setStrokeColor(0x000000).setStrokeThickness(3)
+            .setZIndex(5);
+        entityCount++;
+
+        overlordWoundsText = graphic.createText("Hero Wounds Inflicted: 0")
+            .setX(1713).setY(cardTop + 390).setAnchor(0.5)
+            .setFontFamily("Lato").setFontSize(18).setFontWeight(Text.FontWeight.BOLD)
+            .setFillColor(0xfca5a5)
+            .setZIndex(4);
+        entityCount++;
+
+        battleLogText = graphic.createText("")
+            .setX(1542).setY(cardTop + 435)
             .setFontFamily("Lato").setFontSize(17)
             .setFillColor(0xfde68a)
             .setZIndex(4);
@@ -773,30 +807,30 @@ public final class RaidViewer {
                 h.reserve, h.fatigue, h.wounds + "/" + h.totalGems));
             heroStatsRow2.get(i).setText(String.format("%-11d%-11d%s",
                 h.armor, h.freeMove, h.exertMelee + "/" + h.exertRanged));
+            tooltips.setTooltipText(heroHudSprites.get(i), String.format(
+                "Hero H%d (%s) Icon Legend:%nBlue Gem: Reserve (%d) | Amber Gem: Fatigue (%d) | Blood Drop: Wounds (%d/%d)%nShield: Armor (%d) | Winged Boot: FreeMove (%d) | Swords: Exert M/R (%d/%d)",
+                h.id, h.archetype, h.reserve, h.fatigue, h.wounds, h.totalGems,
+                h.armor, h.freeMove, h.exertMelee, h.exertRanged));
         }
     }
 
     private void refreshOverlordPanel(RaidState state) {
         Enemy boss = engine.getEnemyById(state.bossEnemyId);
         int bossHp = (boss != null && boss.alive) ? boss.hp : 0;
-        overlordStatsText.setText(String.format(
-            "Reserve Gems: %d%nFatigue Gems: %d%nRecovery/Turn: +%d%nActivations: %d / 2%nReinforce Pts: %d%nBoss HP: %d / %d%nHero Wounds: %d",
+        int bossMaxHp = (boss != null) ? boss.maxHp : 0;
+        overlordStatsRow1.setText(String.format("%-11d%-11d%s",
+            state.overlordReserve, state.overlordFatigue, "+" + state.recoverRate));
+        overlordStatsRow2.setText(String.format("%-11s%-11d%s",
+            state.activationsUsed + "/2", state.reinforcePointsLeft, bossHp + "/" + bossMaxHp));
+        overlordWoundsText.setText("Hero Wounds Inflicted: " + state.totalHeroWoundsInflicted);
+        tooltips.setTooltipText(overlordHudSprite, String.format(
+            "Overlord Book of Skelos Icon Legend:%nRed Gem: Reserve (%d) | Amber Gem: Fatigue (%d) | Emerald Arrow: Recovery/Turn (+%d)%nLightning Bolt: Activations (%d/2) | Arcane Star: Reinforce Pts (%d) | Crown: Boss HP (%d/%d)",
             state.overlordReserve, state.overlordFatigue, state.recoverRate,
-            state.activationsUsed, state.reinforcePointsLeft,
-            bossHp, boss != null ? boss.maxHp : 0, state.totalHeroWoundsInflicted));
-
-        StringBuilder riverSummary = new StringBuilder("River Order:\n");
-        for (int idx = 0; idx < state.riverOrder.size(); idx++) {
-            RiverTile t = engine.getTileById(state.riverOrder.get(idx));
-            String mark = t.state == GameConstants.TILE_DEAD ? "DEAD"
-                : (t.state == GameConstants.TILE_SLUMBERING ? "SLEEP" : "RDY");
-            riverSummary.append(String.format("[%d] T%d %s (%s)\n", idx + 1, t.id, t.unitType, mark));
-        }
-        overlordRiverNoteText.setText(riverSummary.toString().trim());
+            state.activationsUsed, state.reinforcePointsLeft, bossHp, bossMaxHp));
 
         String note = viewerRole == GameConstants.ROLE_HEROES ? state.lastHeroMsg : state.lastOverlordMsg;
-        if (note == null || note.isEmpty()) {
-            note = "Role: " + (viewerRole == GameConstants.ROLE_HEROES ? "HEROES" : "OVERLORD");
+        if (note == null) {
+            note = "";
         }
         battleLogText.setText(note.length() > 28 ? note.substring(0, 28) : note);
     }
