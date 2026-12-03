@@ -72,7 +72,7 @@ public final class RaidEngine {
         if (a.neighbors.contains(z2)) {
             return true;
         }
-        if (b.type == GameConstants.ZONE_HUT) {
+        if (a.type == GameConstants.ZONE_HUT || b.type == GameConstants.ZONE_HUT) {
             return false;
         }
         for (int midId : a.neighbors) {
@@ -102,6 +102,23 @@ public final class RaidEngine {
             }
         }
         return c;
+    }
+
+    public int countAllLivingModelsInZone(int zoneId) {
+        int c = countAliveHeroesInZone(zoneId);
+        for (Enemy e : state.enemies) {
+            if (e.alive && e.zone == zoneId) {
+                c++;
+            }
+        }
+        return c;
+    }
+
+    public boolean isZoneSaturated(int zoneId) {
+        if (zoneId < 0 || zoneId >= state.zones.size()) {
+            return true;
+        }
+        return countAllLivingModelsInZone(zoneId) >= GameConstants.getZoneCapacity(state.zones.get(zoneId).type);
     }
 
     public int countAliveModelsOnTile(int tileId) {
@@ -278,6 +295,10 @@ public final class RaidEngine {
         }
         if (targetZone < 0 || targetZone >= state.zones.size() || !state.zones.get(h.zone).neighbors.contains(targetZone)) {
             logs.add("Ignored non-adjacent MOVE " + h.zone + " -> " + targetZone);
+            return;
+        }
+        if (isZoneSaturated(targetZone)) {
+            logs.add("Ignored MOVE: target zone " + targetZone + " is saturated");
             return;
         }
         int activeEnemies = countActiveEnemiesInZone(h.zone);
@@ -575,6 +596,10 @@ public final class RaidEngine {
             logs.add("Ignored Overlord MOVE: non-adjacent zone " + targetZone);
             return;
         }
+        if (isZoneSaturated(targetZone)) {
+            logs.add("Ignored Overlord MOVE: target zone " + targetZone + " is saturated");
+            return;
+        }
         int stepCost = 1 + countAliveHeroesInZone(e.zone);
         if (e.movesLeft < stepCost) {
             logs.add("Ignored Overlord MOVE: Hindrance cost " + stepCost + " > movesLeft " + e.movesLeft);
@@ -675,16 +700,31 @@ public final class RaidEngine {
             return;
         }
 
+        int actualZone = spawnZoneId;
+        if (isZoneSaturated(actualZone)) {
+            actualZone = -1;
+            for (int nid : state.zones.get(spawnZoneId).neighbors) {
+                if (!isZoneSaturated(nid)) {
+                    actualZone = nid;
+                    break;
+                }
+            }
+            if (actualZone == -1) {
+                logs.add("Ignored REINFORCE: zone " + spawnZoneId + " and adjacent zones are saturated");
+                return;
+            }
+        }
+
         state.reinforcePointsLeft -= tile.reinforceCost;
         deadModel.alive = true;
         deadModel.slumbering = false;
         deadModel.hp = deadModel.maxHp;
-        deadModel.zone = spawnZoneId;
+        deadModel.zone = actualZone;
         deadModel.movesLeft = 0;
         deadModel.attackedThisTurn = true;
         tile.state = GameConstants.TILE_READY;
-        state.fxQueue.add(new EventFx("HEAL", spawnZoneId, spawnZoneId));
-        logs.add("Reinforced " + tile.unitType + " (#" + deadModel.id + ") at zone " + spawnZoneId + ".");
+        state.fxQueue.add(new EventFx("HEAL", actualZone, actualZone));
+        logs.add("Reinforced " + tile.unitType + " (#" + deadModel.id + ") at zone " + actualZone + ".");
     }
 
     /**

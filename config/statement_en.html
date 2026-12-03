@@ -17,7 +17,8 @@
       <ul>
         <li>The board consists of <var>zoneCount</var> planar <b>Zones</b> linked by orthogonal passages (<const>nNorth</const>, <const>nEast</const>, <const>nSouth</const>, <const>nWest</const>; <const>-1</const> means a blocked wall).</li>
         <li>You know the exact hidden Captive location (<var>captiveZone</var>) from round <const>1</const>, whereas the Hero AI must discover it by searching Huts.</li>
-        <li><b>Line of Sight (LoS):</b> Valid for range-<const>2</const> attacks (<const>ARCHER</const>, <const>BOSS</const>) if same zone, adjacent neighbor, or via one shared non-Hut zone <var>mid</var> when target is not a Hut (<var>zoneType</var> = <const>1</const>).</li>
+        <li><b>Zone Saturation:</b> Each zone holds at most <const>5</const> living models (Heroes + enemies) inside a <b>Hut</b> (<var>zoneType</var> = <const>1</const>) and <const>6</const> in open zones. Models cannot enter a saturated zone, and reinforcements onto a saturated <var>spawnZoneId</var> spill into an adjacent unsaturated zone (or fail if all neighbors are saturated).</li>
+        <li><b>Line of Sight (LoS):</b> Symmetric for range-<const>2</const> attacks (<const>ARCHER</const>, <const>BOSS</const>): valid if same zone, adjacent neighbor, or via one shared non-Hut zone <var>mid</var> when neither origin nor target is a Hut (<var>zoneType</var> = <const>1</const>).</li>
         <li><b>Hindrance:</b> Leaving a zone with <var>H</var> alive Heroes costs an enemy <const>1</const> + <var>H</var> movement points. Conversely, every awake enemy in a Hero's zone adds <const>+1</const> movement cost when that Hero tries to leave!</li>
       </ul>
 

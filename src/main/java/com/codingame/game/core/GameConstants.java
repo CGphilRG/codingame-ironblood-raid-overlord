@@ -18,6 +18,14 @@ public final class GameConstants {
     public static final int ZONE_EXIT = 3;
     public static final int ZONE_REINFORCEMENT = 4;
 
+    // Zone model saturation capacities (based on circular miniature bases per zone polygon)
+    public static final int ZONE_CAPACITY_HUT = 5;
+    public static final int ZONE_CAPACITY_OPEN = 6;
+
+    public static int getZoneCapacity(int zoneType) {
+        return (zoneType == ZONE_HUT) ? ZONE_CAPACITY_HUT : ZONE_CAPACITY_OPEN;
+    }
+
     // Captive states
     public static final int CAPTIVE_HIDDEN = 0;
     public static final int CAPTIVE_DROPPED = 1;
