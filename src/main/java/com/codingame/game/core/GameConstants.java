@@ -59,14 +59,88 @@ public final class GameConstants {
     public static final int HERO_ACTIVE_RECOVER = 2;
     public static final int HERO_REST_RECOVER = 5;
 
-    // Chest loot items & Conan-inspired encumbrance weights
+    // Conan PDF equipment catalog (pp. 10-11) & Hero encumbrance limits
     public static final int ITEM_NONE = 0;
-    public static final int ITEM_WEAPON = 1; // +1 meleeTier (up to TIER_RED), weight 2
-    public static final int ITEM_SHIELD = 2; // +1 armor, weight 2
-    public static final int ITEM_POTION = 3; // instant heal/recovery (+2 wounds->fatigue or fatigue->reserve), weight 0
-    public static final int HERO_MAX_CARRY_WEIGHT = 4;
+    public static final int ITEM_WEAPON = 1;        // Épée de Conan (+1 melee tier, w2)
+    public static final int ITEM_SHIELD = 2;        // Bouclier (+1 armor, w2)
+    public static final int ITEM_POTION = 3;        // Potion de vie (+2 wounds->fatigue or fatigue->reserve, w0)
+    public static final int ITEM_LEATHER_ARMOR = 4; // Armure de cuir (+1 armor, w2)
+    public static final int ITEM_CHAINMAIL = 5;     // Cotte de maille (+2 armor, w3)
+    public static final int ITEM_BATTLE_AXE = 6;    // Hache de bataille (+1 melee tier, w3)
+    public static final int ITEM_CROSSBOW = 7;      // Arbalète (+1 ranged tier, w3)
+    public static final int ITEM_DAGGER = 8;        // Kriss (starter light blade, w1)
+    public static final int ITEM_STAFF = 9;         // Bâton de Mitra (starter mystic staff, w2)
+    public static final int ITEM_BOW = 10;          // Arc bossonien (starter bow, w2)
+    public static final int ITEM_EXPLOSIVE_ORB = 11;// Orbe explosif (AoE 2 dmg on DROP, w1)
+
+    public static final int HERO_MAX_CARRY_WEIGHT = 6;
     public static final int WEIGHT_CAPTIVE = 3;
     public static final int WEIGHT_GEAR = 2;
+
+    public static int itemWeight(int item) {
+        return switch (item) {
+            case ITEM_DAGGER, ITEM_EXPLOSIVE_ORB -> 1;
+            case ITEM_WEAPON, ITEM_SHIELD, ITEM_LEATHER_ARMOR, ITEM_STAFF, ITEM_BOW -> 2;
+            case ITEM_CHAINMAIL, ITEM_BATTLE_AXE, ITEM_CROSSBOW -> 3;
+            default -> 0;
+        };
+    }
+
+    public static String itemShortTag(int item) {
+        return switch (item) {
+            case ITEM_WEAPON -> "SWORD";
+            case ITEM_SHIELD -> "SHIELD";
+            case ITEM_POTION -> "POTION";
+            case ITEM_LEATHER_ARMOR -> "LEATHER";
+            case ITEM_CHAINMAIL -> "MAIL";
+            case ITEM_BATTLE_AXE -> "AXE";
+            case ITEM_CROSSBOW -> "XBOW";
+            case ITEM_DAGGER -> "KRISS";
+            case ITEM_STAFF -> "STAFF";
+            case ITEM_BOW -> "BOW";
+            case ITEM_EXPLOSIVE_ORB -> "ORB";
+            default -> "";
+        };
+    }
+
+    public static String itemDisplayName(int item) {
+        return switch (item) {
+            case ITEM_WEAPON -> "Épée Hyborienne (+1M)";
+            case ITEM_SHIELD -> "Bouclier (+1A)";
+            case ITEM_POTION -> "Potion de vie (+2 HP)";
+            case ITEM_LEATHER_ARMOR -> "Armure de cuir (+1A)";
+            case ITEM_CHAINMAIL -> "Cotte de maille (+2A)";
+            case ITEM_BATTLE_AXE -> "Hache de bataille (+1M)";
+            case ITEM_CROSSBOW -> "Arbalète (+1R)";
+            case ITEM_DAGGER -> "Kriss";
+            case ITEM_STAFF -> "Bâton de Mitra";
+            case ITEM_BOW -> "Arc bossonien";
+            case ITEM_EXPLOSIVE_ORB -> "Orbe explosif (2 AoE)";
+            default -> "None";
+        };
+    }
+
+    public static int starterItemFor(String archetype) {
+        return switch (archetype) {
+            case "BARBARIAN" -> ITEM_WEAPON;
+            case "SCOUT" -> ITEM_DAGGER;
+            case "MYSTIC" -> ITEM_STAFF;
+            case "HUNTRESS" -> ITEM_BOW;
+            default -> ITEM_NONE;
+        };
+    }
+
+    public static int maxCarryWeightFor(String archetype) {
+        return switch (archetype) {
+            case "BARBARIAN" -> 8;
+            case "HUNTRESS" -> 7;
+            default -> 6;
+        };
+    }
+
+    public static int encumbranceThresholdFor(String archetype) {
+        return maxCarryWeightFor(archetype) - 2;
+    }
 
     /**
      * Computes deterministic combat hits for the given weapon tier and committed gems.
@@ -119,13 +193,13 @@ public final class GameConstants {
     }
 
     public static final HeroTemplate HERO_BARBARIAN = new HeroTemplate(
-        "BARBARIAN", 11, 2, TIER_RED, TIER_NONE, 1, EXERT_MOVE, 4, 0, EXERT_MANIP, "CLEAVE", "token_barbarian.png");
+        "BARBARIAN", 13, 2, TIER_RED, TIER_NONE, 1, EXERT_MOVE, 4, 0, EXERT_MANIP, "CLEAVE", "token_barbarian.png");
     public static final HeroTemplate HERO_SCOUT = new HeroTemplate(
-        "SCOUT", 10, 3, TIER_ORANGE, TIER_YELLOW, 0, EXERT_MOVE, 3, 2, EXERT_MANIP, "EVASIVE", "token_scout.png");
+        "SCOUT", 12, 3, TIER_ORANGE, TIER_YELLOW, 0, EXERT_MOVE, 3, 2, EXERT_MANIP, "EVASIVE", "token_scout.png");
     public static final HeroTemplate HERO_MYSTIC = new HeroTemplate(
-        "MYSTIC", 10, 2, TIER_YELLOW, TIER_RED, 0, EXERT_MOVE, 2, 4, EXERT_MANIP, "WARD", "token_mystic.png");
+        "MYSTIC", 12, 2, TIER_YELLOW, TIER_RED, 0, EXERT_MOVE, 2, 4, EXERT_MANIP, "WARD", "token_mystic.png");
     public static final HeroTemplate HERO_HUNTRESS = new HeroTemplate(
-        "HUNTRESS", 10, 2, TIER_ORANGE, TIER_ORANGE, 1, EXERT_MOVE, 3, 3, EXERT_MANIP, "GUARD", "token_huntress.png");
+        "HUNTRESS", 12, 2, TIER_ORANGE, TIER_ORANGE, 1, EXERT_MOVE, 3, 3, EXERT_MANIP, "GUARD", "token_huntress.png");
 
     /**
      * Static template defining one Overlord unit tile or event tile in the Runic River.

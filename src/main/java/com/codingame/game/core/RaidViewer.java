@@ -52,7 +52,7 @@ public final class RaidViewer {
     // Left Hero Cards (up to 3 heroes)
     private final List<Rectangle> heroCards = new ArrayList<>();
     private final List<Sprite> heroHudSprites = new ArrayList<>();
-    private final List<Sprite> heroCaptiveBadges = new ArrayList<>();
+    private final List<Group> heroCaptiveBadges = new ArrayList<>();
     private final List<Text> heroTitles = new ArrayList<>();
     private final List<Text> heroGearTexts = new ArrayList<>();
     private final List<Text> heroStatsRow1 = new ArrayList<>();
@@ -251,21 +251,29 @@ public final class RaidViewer {
             heroTitles.add(title);
             entityCount++;
 
-            Sprite capBadge = graphic.createSprite()
+            Circle capOuter = graphic.createCircle()
+                .setRadius(29)
+                .setFillColor(0xfacc15).setFillAlpha(0.22)
+                .setLineColor(0xfacc15).setLineWidth(3);
+            Circle capInner = graphic.createCircle()
+                .setRadius(25)
+                .setFillColor(0x0f172a).setFillAlpha(0.65)
+                .setLineColor(0xfef08a).setLineWidth(2);
+            Sprite capImg = graphic.createSprite()
                 .setImage("token_captive.png")
-                .setX(34 + 346 - 26).setY(cy + 26)
                 .setAnchor(0.5)
-                .setBaseWidth(38).setBaseHeight(38)
+                .setBaseWidth(50).setBaseHeight(50);
+            Group capBadge = graphic.createGroup(capOuter, capInner, capImg)
+                .setX(34 + 346 - 34).setY(cy + 34)
                 .setVisible(false)
-                .setZIndex(5);
+                .setZIndex(6);
             heroCaptiveBadges.add(capBadge);
-            entityCount++;
+            entityCount += 4;
 
             Text gearTxt = graphic.createText("")
-                .setX(46).setY(cy + 62)
-                .setFontFamily("Lato").setFontSize(14).setFontWeight(Text.FontWeight.BOLDER)
+                .setX(46).setY(cy + 64)
+                .setFontFamily("Lato").setFontSize(13).setFontWeight(Text.FontWeight.BOLDER)
                 .setFillColor(0xfacc15).setStrokeColor(0x000000).setStrokeThickness(3)
-                .setVisible(false)
                 .setZIndex(5);
             heroGearTexts.add(gearTxt);
             entityCount++;
@@ -874,22 +882,31 @@ public final class RaidViewer {
             String stanceStr = h.alive ? (h.stance == GameConstants.STANCE_REST ? "REST" : "ACTIVE") : "DEAD";
             heroTitles.get(i).setText(String.format("H%d %s (%s)\nZone %d | %s",
                 h.id, h.archetype, stanceStr, h.zone, h.skill));
+            int effMove = Math.max(0, h.freeMove - h.encumbrancePenalty());
             heroStatsRow1.get(i).setText(String.format("%-11d%-11d%s",
                 h.reserve, h.fatigue, h.wounds + "/" + h.totalGems));
             heroStatsRow2.get(i).setText(String.format("%-11d%-11d%s",
-                h.armor, h.freeMove, h.exertMelee + "/" + h.exertRanged));
+                h.armor, effMove, h.exertMelee + "/" + h.exertRanged));
             heroCaptiveBadges.get(i).setVisible(h.carryingCaptive);
-            if (h.carriedItem != GameConstants.ITEM_NONE) {
-                heroGearTexts.get(i)
-                    .setText(h.carriedItem == GameConstants.ITEM_WEAPON ? "GEAR: SWORD (+1 MELEE)" : "GEAR: SHIELD (+1 ARMOR)")
-                    .setVisible(true);
-            } else {
-                heroGearTexts.get(i).setVisible(false);
+
+            StringBuilder invStr = new StringBuilder();
+            for (int k = 0; k < h.inventory.size(); k++) {
+                if (k > 0) invStr.append(", ");
+                invStr.append(GameConstants.itemShortTag(h.inventory.get(k)));
             }
+            String invDisplay = invStr.length() > 0 ? invStr.toString() : "EMPTY";
+            if (invDisplay.length() > 18) invDisplay = invDisplay.substring(0, 16) + "..";
+            int penalty = h.encumbrancePenalty();
+            heroGearTexts.get(i)
+                .setText(String.format("INV: %s [W:%d/%d]", invDisplay, h.carryWeight(), h.maxCarryWeight))
+                .setFillColor(penalty >= 2 ? 0xf87171 : (penalty == 1 ? 0xfb923c : 0xfacc15))
+                .setVisible(true);
+
             tooltips.setTooltipText(heroHudSprites.get(i), String.format(
-                "Hero H%d (%s) Icon Legend:%nBlue Gem: Reserve (%d) | Amber Gem: Fatigue (%d) | Blood Drop: Wounds (%d/%d)%nShield: Armor (%d) | Winged Boot: FreeMove (%d) | Swords: Exert M/R (%d/%d)",
+                "Hero H%d (%s) Icon Legend:%nBlue Gem: Reserve (%d) | Amber Gem: Fatigue (%d) | Blood Drop: Wounds (%d/%d)%nShield: Armor (%d) | Winged Boot: FreeMove %d (Base %d, Encumbrance -%d) | Swords: Exert M/R (%d/%d)%nInventory [%d/%d wt]: %s",
                 h.id, h.archetype, h.reserve, h.fatigue, h.wounds, h.totalGems,
-                h.armor, h.freeMove, h.exertMelee, h.exertRanged));
+                h.armor, effMove, h.freeMove, penalty, h.exertMelee, h.exertRanged,
+                h.carryWeight(), h.maxCarryWeight, invStr.length() > 0 ? invStr.toString() : "Empty"));
         }
     }
 
@@ -953,14 +970,14 @@ public final class RaidViewer {
         int gIdx = 0;
         for (Zone z : state.zones) {
             if (z.groundItem != GameConstants.ITEM_NONE && gIdx < MAX_GROUND_MARKERS) {
-                String label = (z.groundItem == GameConstants.ITEM_WEAPON) ? "SWORD" : "SHIELD";
+                String label = GameConstants.itemShortTag(z.groundItem);
                 groundItemTexts[gIdx].setText(label);
                 groundItemGroups[gIdx]
                     .setX(zoneCenterX(state, z.gx) + cellW / 5, Curve.IMMEDIATE)
                     .setY(zoneCenterY(state, z.gy) + cellH / 4, Curve.IMMEDIATE)
                     .setVisible(true);
                 tooltips.setTooltipText(groundItemGroups[gIdx],
-                    "Dropped Gear: " + label + " (use MANIP to equip)");
+                    "Dropped Gear: " + GameConstants.itemDisplayName(z.groundItem) + " (use MANIP to pick up)");
                 gIdx++;
             }
         }

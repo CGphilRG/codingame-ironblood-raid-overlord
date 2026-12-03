@@ -65,29 +65,27 @@ public final class ScenarioGenerator {
 
     private static void configureDimensions(RaidState state, Random rng) {
         if (state.tier == 1) {
-            state.cols = 4;
-            state.rows = 3;
-            state.maxRounds = 8;
+            state.cols = 5;
+            state.rows = 4;
+            state.maxRounds = 10;
             state.overlordTotalGems = 14;
             state.overlordReserve = 8;
             state.overlordFatigue = 6;
             state.recoverRate = 6;
             state.reinforcePower = 4;
         } else if (state.tier == 2) {
-            boolean wide = rng.nextBoolean();
-            state.cols = wide ? 5 : 4;
-            state.rows = 3;
-            state.maxRounds = wide ? 9 : 8;
+            state.cols = 5;
+            state.rows = 4;
+            state.maxRounds = 10;
             state.overlordTotalGems = 15;
             state.overlordReserve = 9;
             state.overlordFatigue = 6;
             state.recoverRate = 7;
             state.reinforcePower = 4;
         } else {
-            boolean square4 = rng.nextBoolean();
-            state.cols = square4 ? 4 : 5;
-            state.rows = square4 ? 4 : 3;
-            state.maxRounds = 9;
+            state.cols = 6;
+            state.rows = 4;
+            state.maxRounds = 11;
             state.overlordTotalGems = 16;
             state.overlordReserve = 9;
             state.overlordFatigue = 7;

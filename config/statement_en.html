@@ -11,12 +11,12 @@
   <div class="statement-section statement-rules">
     <h1><span class="icon icon-rules">&nbsp;</span><span>Rules</span></h1>
     <div class="statement-rules-content">
-      <p>The siege plays over <const>8</const> or <const>9</const> rounds. Each round, the <b>Hero AI squad acts first</b>, then your <b>Overlord Turn</b> executes.</p>
+      <p>The siege plays over <const>10</const> or <const>11</const> rounds. Each round, the <b>Hero AI squad acts first</b>, then your <b>Overlord Turn</b> executes.</p>
 
       <h3 style="font-size: 16px; font-weight: 700; padding-top: 10px">Zones, Line of Sight &amp; Hindrance</h3>
       <ul>
         <li>The board consists of <var>zoneCount</var> planar <b>Zones</b> linked by orthogonal passages (<const>nNorth</const>, <const>nEast</const>, <const>nSouth</const>, <const>nWest</const>; <const>-1</const> means a blocked wall).</li>
-        <li>You know the exact hidden Captive location (<var>captiveZone</var>) from round <const>1</const>, whereas the Hero AI must discover it by searching Huts. Opening a Chest costs a Hero <const>1</const> reserve gem (<action>MANIP</action>) and grants a healing <b>Potion</b>, <const>+1</const> Melee Sword, or <const>+1</const> Armor Shield (weight <const>2</const> vs max capacity <const>4</const>; Captive weight <const>3</const>).</li>
+        <li>You know the exact hidden Captive location (<var>captiveZone</var>) from round <const>1</const>, whereas the Hero AI must discover it by searching Huts. Heroes carry starting gear and opening a Chest (<action>MANIP</action>, <const>1</const> gem) grants Hyborian loot (<i>Potion de vie</i>, <i>Armure de cuir</i>, <i>Cotte de maille</i>, <i>Hache de bataille</i>, <i>Arbal&egrave;te</i>, or <i>Orbe explosif</i>); heavy inventory + Captive slows Heroes via encumbrance.</li>
         <li><b>Zone Saturation:</b> Each zone holds at most <const>5</const> living models (Heroes + enemies) inside a <b>Hut</b> (<var>zoneType</var> = <const>1</const>) and <const>6</const> in open zones. Models cannot enter a saturated zone, and reinforcements onto a saturated <var>spawnZoneId</var> spill into an adjacent unsaturated zone (or fail if all neighbors are saturated).</li>
         <li><b>Line of Sight (LoS):</b> Symmetric for range-<const>2</const> attacks (<const>ARCHER</const>, <const>BOSS</const>): valid if same zone, adjacent neighbor, or via one shared non-Hut zone <var>mid</var> when neither origin nor target is a Hut (<var>zoneType</var> = <const>1</const>).</li>
         <li><b>Hindrance:</b> Leaving a zone with <var>H</var> alive Heroes costs an enemy <const>1</const> + <var>H</var> movement points. Conversely, every awake enemy in a Hero's zone adds <const>+1</const> movement cost when that Hero tries to leave!</li>
@@ -45,7 +45,7 @@
         <li>&#x1F6AA; <b>Exit (<var>zoneType</var> = <const>3</const>):</b> Blue extraction archway Heroes aim to reach; capacity <const>6</const> models.</li>
         <li>&#x1FA78; <b>Reinforcement (<var>zoneType</var> = <const>4</const>):</b> Crimson spawn pentagram where slain minions return via <action>REINFORCE</action>; capacity <const>6</const> models.</li>
         <li>&#x1F4E6;&#x1F451; <b>Props, Captive &amp; Action Icons:</b> Closed/open chests track loot; the golden-ringed <b>Captive</b> medallion appears once dropped or carried; &#x2694;&#xFE0F; <b>Crossed Steel Blades</b> mark a Melee strike, a &#x1F3F9; <b>Flaming Bolt</b> marks a Ranged attack, and a &#x1F48E; <b>Glowing Emerald Gem</b> marks Gem Recovery, <action>MANIP</action>, or <action>REINFORCE</action>.</li>
-        <li>&#x1F537;&#x1F7E1;&#x1FA78;&#x1F6E1;&#xFE0F; <b>Hero &amp; Overlord Card Icons (Hover for Live Tooltips):</b> On <b>Hero</b> portraits: Blue Gem = Reserve, Amber Gem = Fatigue, Blood Drop = Wounds/Total, Shield = Armor, Winged Boot = FreeMove, Swords = Exertion (Melee/Ranged); carrying the Captive adds her golden badge and gear adds a yellow tag. On the <b>Overlord</b> panel: Red Gem = Reserve, Amber Gem = Fatigue, Emerald Arrow = +Recovery/Turn, Lightning = Activations (/2), Arcane Star = Reinforce Points, Crown = Boss HP, plus the <const>8</const>&ndash;<const>9</const> round <b>Turn Track</b> (Overlord wins at end of final round).</li>
+        <li>&#x1F537;&#x1F7E1;&#x1FA78;&#x1F6E1;&#xFE0F; <b>Hero &amp; Overlord Card Icons (Hover for Live Tooltips):</b> On <b>Hero</b> portraits: Blue Gem = Reserve, Amber Gem = Fatigue, Blood Drop = Wounds/Total, Shield = Armor, Winged Boot = FreeMove, Swords = Exertion (Melee/Ranged); carrying the Captive adds her golden badge and gear adds a yellow tag. On the <b>Overlord</b> panel: Red Gem = Reserve, Amber Gem = Fatigue, Emerald Arrow = +Recovery/Turn, Lightning = Activations (/2), Arcane Star = Reinforce Points, Crown = Boss HP, plus the <const>10</const>&ndash;<const>11</const> round <b>Turn Track</b> (Overlord wins at end of final round).</li>
       </ul>
 
       <!-- VICTORY CONDITIONS -->
@@ -118,8 +118,8 @@
     <div class="blk">
       <div class="title">Constraints</div>
       <div class="text">
-        <const>12</const> &le; <var>zoneCount</var> &le; <const>16</const>, <const>2</const> &le; <var>heroCount</var> &le; <const>3</const>, <const>6</const> &le; <var>tileCount</var> &le; <const>8</const><br>
-        <const>8</const> &le; <var>maxRounds</var> &le; <const>9</const><br>
+        <const>20</const> &le; <var>zoneCount</var> &le; <const>24</const>, <const>2</const> &le; <var>heroCount</var> &le; <const>3</const>, <const>6</const> &le; <var>tileCount</var> &le; <const>8</const><br>
+        <const>10</const> &le; <var>maxRounds</var> &le; <const>11</const><br>
         Response time first turn &le; <const>1000</const> ms, per turn &le; <const>50</const> ms
       </div>
     </div>
@@ -129,7 +129,7 @@
   <div class="statement-section statement-credits">
     <h1><span class="icon icon-credits">&nbsp;</span><span>Credits</span></h1>
     <div class="text">
-      Asymmetric Zone, Stamina Gem Pool, Wound Attrition, and River Conveyor mechanics are inspired by the board game <i>Conan</i> (<b>Monolith Board Games</b>, designed by <b>Fr&eacute;d&eacute;ric Henry</b>). All graphic assets are 100% CC0 1.0 Universal from <b>Kenney.nl</b> (<i>Tiny Dungeon</i> &amp; <i>Roguelike/RPG Pack</i>). Built with the <b>CodinGame Game Engine SDK</b>.
+      Asymmetric Zone, Stamina Gem Pool, Wound Attrition, and River Conveyor mechanics are inspired by the board game <i>Conan</i> (<b>Monolith Board Games</b>, designed by <b>Fr&eacute;d&eacute;ric Henry</b>). All graphic assets are 100% original. Built with the <b>CodinGame Game Engine SDK</b>.
     </div>
   </div>
 </div>

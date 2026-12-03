@@ -50,19 +50,23 @@ public final class RaidModels {
         public final int freeMove;
         public final int baseMeleeTier;
         public int meleeTier;
-        public final int rangedTier;
+        public final int baseRangedTier;
+        public int rangedTier;
+        public final int baseArmor;
         public int armor;
         public final int exertMove;
         public final int exertMelee;
         public final int exertRanged;
         public final int exertManip;
+        public final int maxCarryWeight;
+        public final int encumbranceThreshold;
         public final String skill;
         public final String sprite;
 
         public boolean alive = true;
         public int stance = GameConstants.STANCE_ACTIVE;
         public boolean carryingCaptive = false;
-        public int carriedItem = GameConstants.ITEM_NONE;
+        public final List<Integer> inventory = new ArrayList<>();
 
         // Per-turn expenditure trackers
         public int freeMoveLeft = 0;
@@ -83,14 +87,22 @@ public final class RaidModels {
             this.freeMove = tpl.freeMove;
             this.baseMeleeTier = tpl.meleeTier;
             this.meleeTier = tpl.meleeTier;
+            this.baseRangedTier = tpl.rangedTier;
             this.rangedTier = tpl.rangedTier;
+            this.baseArmor = tpl.armor;
             this.armor = tpl.armor;
             this.exertMove = tpl.exertMove;
             this.exertMelee = tpl.exertMelee;
             this.exertRanged = tpl.exertRanged;
             this.exertManip = tpl.exertManip;
+            this.maxCarryWeight = GameConstants.maxCarryWeightFor(tpl.archetype);
+            this.encumbranceThreshold = GameConstants.encumbranceThresholdFor(tpl.archetype);
             this.skill = tpl.skill;
             this.sprite = tpl.sprite;
+            int starter = GameConstants.starterItemFor(tpl.archetype);
+            if (starter != GameConstants.ITEM_NONE) {
+                this.inventory.add(starter);
+            }
         }
 
         public void resetTurnTrackers() {
@@ -106,8 +118,18 @@ public final class RaidModels {
         }
 
         public int carryWeight() {
-            return (carryingCaptive ? GameConstants.WEIGHT_CAPTIVE : 0)
-                + (carriedItem != GameConstants.ITEM_NONE ? GameConstants.WEIGHT_GEAR : 0);
+            int w = carryingCaptive ? GameConstants.WEIGHT_CAPTIVE : 0;
+            for (int item : inventory) {
+                w += GameConstants.itemWeight(item);
+            }
+            return w;
+        }
+
+        public int encumbrancePenalty() {
+            int w = carryWeight();
+            if (w >= maxCarryWeight) return 2;
+            if (w >= encumbranceThreshold) return 1;
+            return 0;
         }
     }
 

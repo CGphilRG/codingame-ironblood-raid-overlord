@@ -213,8 +213,7 @@ public final class RaidEngine {
             h.fatigue -= rec;
             h.reserve += rec;
             if (h.stance == GameConstants.STANCE_ACTIVE) {
-                int penalty = h.carryingCaptive ? 1 : 0;
-                h.freeMoveLeft = Math.max(0, h.freeMove - penalty);
+                h.freeMoveLeft = Math.max(0, h.freeMove - h.encumbrancePenalty());
             } else {
                 h.freeMoveLeft = 0;
                 if ("WARD".equals(h.skill)) {
@@ -406,9 +405,7 @@ public final class RaidEngine {
             z.hutSearched = true;
             didSomething = true;
             if (z.id == state.secretCaptiveHutZone && state.captiveState == GameConstants.CAPTIVE_HIDDEN) {
-                if (h.carryWeight() + GameConstants.WEIGHT_CAPTIVE > GameConstants.HERO_MAX_CARRY_WEIGHT) {
-                    dropHeroGearToZone(h, z, logs);
-                }
+                makeRoomForCaptive(h, z, logs);
                 state.captiveState = GameConstants.CAPTIVE_CARRIED;
                 state.captiveZone = h.id;
                 h.carryingCaptive = true;
@@ -420,9 +417,7 @@ public final class RaidEngine {
         } else if (state.captiveState == GameConstants.CAPTIVE_DROPPED && state.captiveZone == z.id) {
             spendHeroGems(h, 1);
             h.manipGemsSpent += 1;
-            if (h.carryWeight() + GameConstants.WEIGHT_CAPTIVE > GameConstants.HERO_MAX_CARRY_WEIGHT) {
-                dropHeroGearToZone(h, z, logs);
-            }
+            makeRoomForCaptive(h, z, logs);
             state.captiveState = GameConstants.CAPTIVE_CARRIED;
             state.captiveZone = h.id;
             h.carryingCaptive = true;
@@ -434,8 +429,15 @@ public final class RaidEngine {
             z.hasChest = false;
             state.treasuresCollected++;
             didSomething = true;
-            int loot = (z.id % 3 == 0) ? GameConstants.ITEM_POTION
-                : (z.id % 3 == 1 ? GameConstants.ITEM_WEAPON : GameConstants.ITEM_SHIELD);
+            int[] pool = {
+                GameConstants.ITEM_POTION,
+                GameConstants.ITEM_LEATHER_ARMOR,
+                GameConstants.ITEM_CHAINMAIL,
+                GameConstants.ITEM_BATTLE_AXE,
+                GameConstants.ITEM_CROSSBOW,
+                GameConstants.ITEM_EXPLOSIVE_ORB
+            };
+            int loot = pool[z.id % pool.length];
             if (loot == GameConstants.ITEM_POTION) {
                 int hw = Math.min(2, h.wounds);
                 h.wounds -= hw;
@@ -447,21 +449,20 @@ public final class RaidEngine {
                     h.reserve += hr;
                 }
                 state.fxQueue.add(new EventFx("HEAL", z.id, z.id));
-                logs.add(h.archetype + " drank a Life Potion (+2 HP/gems)!");
+                logs.add(h.archetype + " drank " + GameConstants.itemDisplayName(loot) + "!");
             } else {
                 equipOrDropLoot(h, loot, z, logs);
             }
         } else if (z.groundItem != GameConstants.ITEM_NONE) {
-            if (h.carriedItem == GameConstants.ITEM_NONE
-                && h.carryWeight() + GameConstants.WEIGHT_GEAR <= GameConstants.HERO_MAX_CARRY_WEIGHT) {
+            int item = z.groundItem;
+            if (h.carryWeight() + GameConstants.itemWeight(item) <= h.maxCarryWeight) {
                 spendHeroGems(h, 1);
                 h.manipGemsSpent += 1;
-                int item = z.groundItem;
                 z.groundItem = GameConstants.ITEM_NONE;
                 equipOrDropLoot(h, item, z, logs);
                 didSomething = true;
             } else {
-                logs.add("Ignored MANIP: encumbered and cannot pick up ground item in zone " + z.id);
+                logs.add("Ignored MANIP: encumbered and cannot pick up " + GameConstants.itemShortTag(item));
                 return;
             }
         }
@@ -473,51 +474,97 @@ public final class RaidEngine {
 
     private void handleHeroDrop(int heroId, List<String> logs) {
         Hero h = getHeroById(heroId);
-        if (h == null || !h.alive || h.carriedItem == GameConstants.ITEM_NONE) {
-            logs.add("Ignored DROP: hero unavailable or carrying no gear");
+        if (h == null || !h.alive || h.inventory.isEmpty()) {
+            logs.add("Ignored DROP: hero unavailable or empty inventory");
             return;
         }
-        dropHeroGearToZone(h, state.zones.get(h.zone), logs);
+        int dropIdx = 0;
+        for (int i = 1; i < h.inventory.size(); i++) {
+            if (GameConstants.itemWeight(h.inventory.get(i)) >= GameConstants.itemWeight(h.inventory.get(dropIdx))) {
+                dropIdx = i;
+            }
+        }
+        dropInventoryIndexToZone(h, dropIdx, state.zones.get(h.zone), logs);
+    }
+
+    private void makeRoomForCaptive(Hero h, Zone z, List<String> logs) {
+        while (!h.inventory.isEmpty() && h.carryWeight() + GameConstants.WEIGHT_CAPTIVE > h.maxCarryWeight) {
+            int dropIdx = -1;
+            for (int i = h.inventory.size() - 1; i >= 0; i--) {
+                int item = h.inventory.get(i);
+                if (item != GameConstants.ITEM_CHAINMAIL
+                    && item != GameConstants.ITEM_LEATHER_ARMOR
+                    && item != GameConstants.ITEM_SHIELD) {
+                    dropIdx = i;
+                    break;
+                }
+            }
+            if (dropIdx < 0) {
+                dropIdx = h.inventory.size() - 1;
+            }
+            dropInventoryIndexToZone(h, dropIdx, z, logs);
+        }
     }
 
     private void equipOrDropLoot(Hero h, int item, Zone z, List<String> logs) {
-        if (h.carriedItem == GameConstants.ITEM_NONE
-            && h.carryWeight() + GameConstants.WEIGHT_GEAR <= GameConstants.HERO_MAX_CARRY_WEIGHT) {
-            h.carriedItem = item;
-            if (item == GameConstants.ITEM_WEAPON) {
-                h.meleeTier = Math.min(GameConstants.TIER_RED, h.meleeTier + 1);
-            } else if (item == GameConstants.ITEM_SHIELD) {
-                h.armor += 1;
-            }
-            logs.add(h.archetype + " looted & equipped " + itemName(item) + "!");
+        if (h.carryWeight() + GameConstants.itemWeight(item) <= h.maxCarryWeight) {
+            h.inventory.add(item);
+            recomputeHeroEquipmentStats(h);
+            logs.add(h.archetype + " looted & equipped " + GameConstants.itemDisplayName(item) + "!");
         } else {
             z.groundItem = item;
-            logs.add(h.archetype + " looted " + itemName(item) + " -> dropped on zone " + z.id + " (weight cap).");
+            logs.add(h.archetype + " looted " + GameConstants.itemDisplayName(item) + " -> dropped on zone " + z.id + " (weight cap).");
         }
     }
 
-    private void dropHeroGearToZone(Hero h, Zone z, List<String> logs) {
-        if (h.carriedItem == GameConstants.ITEM_NONE) {
-            return;
+    private void dropInventoryIndexToZone(Hero h, int idx, Zone z, List<String> logs) {
+        if (idx < 0 || idx >= h.inventory.size()) return;
+        int dropped = h.inventory.remove(idx);
+        recomputeHeroEquipmentStats(h);
+        if (dropped == GameConstants.ITEM_EXPLOSIVE_ORB) {
+            List<Enemy> snapshot = new ArrayList<>(state.enemies);
+            for (Enemy e : snapshot) {
+                if (e.alive && e.zone == z.id) {
+                    applyDamageToEnemy(e, 2, logs);
+                    state.fxQueue.add(new EventFx("FIREBALL", z.id, z.id, 1, h.id, 2, e.id, 2, !e.alive));
+                }
+            }
+            logs.add(h.archetype + " detonated Explosive Orb in zone " + z.id + "!");
+        } else {
+            z.groundItem = dropped;
+            logs.add(h.archetype + " dropped " + GameConstants.itemDisplayName(dropped) + " onto zone " + z.id + ".");
         }
-        int dropped = h.carriedItem;
-        if (dropped == GameConstants.ITEM_WEAPON) {
-            h.meleeTier = h.baseMeleeTier;
-        } else if (dropped == GameConstants.ITEM_SHIELD) {
-            h.armor = Math.max(0, h.armor - 1);
-        }
-        h.carriedItem = GameConstants.ITEM_NONE;
-        z.groundItem = dropped;
-        logs.add(h.archetype + " dropped " + itemName(dropped) + " onto zone " + z.id + ".");
     }
 
-    private static String itemName(int item) {
-        return switch (item) {
-            case GameConstants.ITEM_WEAPON -> "Hyborian Sword (+1M)";
-            case GameConstants.ITEM_SHIELD -> "Cimmerian Shield (+1A)";
-            case GameConstants.ITEM_POTION -> "Life Potion";
-            default -> "None";
-        };
+    private void recomputeHeroEquipmentStats(Hero h) {
+        int starter = GameConstants.starterItemFor(h.archetype);
+        boolean firstStarterMeleeSkipped = false;
+        boolean firstStarterRangedSkipped = false;
+        int meleeBonus = 0;
+        int rangedBonus = 0;
+        int armorBonus = 0;
+        for (int item : h.inventory) {
+            if (item == GameConstants.ITEM_WEAPON || item == GameConstants.ITEM_BATTLE_AXE) {
+                if (!firstStarterMeleeSkipped && item == starter) {
+                    firstStarterMeleeSkipped = true;
+                } else {
+                    meleeBonus = Math.max(meleeBonus, 1);
+                }
+            } else if (item == GameConstants.ITEM_CROSSBOW) {
+                if (!firstStarterRangedSkipped && item == starter) {
+                    firstStarterRangedSkipped = true;
+                } else {
+                    rangedBonus = Math.max(rangedBonus, 1);
+                }
+            } else if (item == GameConstants.ITEM_SHIELD || item == GameConstants.ITEM_LEATHER_ARMOR) {
+                armorBonus += 1;
+            } else if (item == GameConstants.ITEM_CHAINMAIL) {
+                armorBonus += 2;
+            }
+        }
+        h.meleeTier = Math.min(GameConstants.TIER_RED, h.baseMeleeTier + meleeBonus);
+        h.rangedTier = Math.min(GameConstants.TIER_RED, h.baseRangedTier + rangedBonus);
+        h.armor = h.baseArmor + armorBonus;
     }
 
     private void applyDamageToEnemy(Enemy e, int dmg, List<String> logs) {
@@ -753,8 +800,8 @@ public final class RaidEngine {
                 state.captiveState = GameConstants.CAPTIVE_DROPPED;
                 state.captiveZone = h.zone;
             }
-            if (h.carriedItem != GameConstants.ITEM_NONE) {
-                dropHeroGearToZone(h, state.zones.get(h.zone), logs);
+            while (!h.inventory.isEmpty()) {
+                dropInventoryIndexToZone(h, h.inventory.size() - 1, state.zones.get(h.zone), logs);
             }
             logs.add(h.archetype + " took " + actual + " wounds and fell!");
         } else {
