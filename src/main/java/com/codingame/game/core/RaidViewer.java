@@ -370,9 +370,11 @@ public final class RaidViewer {
         entityCount++;
 
         int perRow = (state.maxRounds + 1) / 2;
-        int boxW = 60;
+        int maxTrackW = 340;
+        int gap = (perRow >= 6) ? 6 : 8;
+        int boxW = Math.min(60, (maxTrackW - (perRow - 1) * gap) / perRow);
         int boxH = 54;
-        int gap = 8;
+        int fontSize = (boxW < 52) ? 19 : 22;
         int startX = 1713 - (perRow * boxW + (perRow - 1) * gap) / 2;
         for (int r = 0; r < state.maxRounds; r++) {
             int row = r / perRow;
@@ -386,7 +388,7 @@ public final class RaidViewer {
             turnTrackRects.add(tr);
             Text tt = graphic.createText(String.valueOf(r + 1))
                 .setX(bx + boxW / 2).setY(by + boxH / 2).setAnchor(0.5)
-                .setFontFamily("Lato").setFontSize(22).setFontWeight(Text.FontWeight.BOLDER)
+                .setFontFamily("Lato").setFontSize(fontSize).setFontWeight(Text.FontWeight.BOLDER)
                 .setFillColor(0xfca5a5)
                 .setZIndex(4);
             turnTrackTexts.add(tt);

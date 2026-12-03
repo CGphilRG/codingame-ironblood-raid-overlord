@@ -41,7 +41,7 @@ public final class OverlordAI {
             }
         }
 
-        // 2. Round 1 sounds the alarm (1 activation); subsequent rounds up to 2 activations from slots 1..5
+        // 2. Round 1 sounds the alarm (1 activation); subsequent rounds up to 2 activations from slots 1..6
         List<Integer> chosenTileIds = new ArrayList<>();
         int maxPicks = (state.round == 1) ? 1 : GameConstants.MAX_ACTIVATIONS_PER_TURN;
         for (int pick = 0; pick < maxPicks; pick++) {
@@ -49,7 +49,7 @@ public final class OverlordAI {
             int bestSlotCost = -1;
             double bestValue = -1e9;
 
-            for (int idx = 0; idx < Math.min(5, simRiver.size()); idx++) {
+            for (int idx = 0; idx < Math.min(6, simRiver.size()); idx++) {
                 int cost = idx + 1;
                 if (cost > gemsLeft) {
                     continue;
@@ -125,19 +125,25 @@ public final class OverlordAI {
             }
             int d = distFromPriority[e.zone];
             boolean canHitNow = false;
-            int bestWounds = 0;
+            double bestAttackVal = 0.0;
             for (Hero h : state.heroes) {
                 if (!h.alive) continue;
                 int w = estimateWounds(engine, e, h);
                 if (canReachAndAttack(engine, state, e, h)) {
                     canHitNow = true;
-                    bestWounds = Math.max(bestWounds, w + (h.carryingCaptive ? 2 : 0));
+                    double attackVal = w * 32.0
+                        + (w >= h.reserve + h.fatigue ? 120.0 : 0.0)
+                        + (h.carryingCaptive ? 55.0 : 0.0);
+                    bestAttackVal = Math.max(bestAttackVal, attackVal);
                 }
             }
             if (canHitNow) {
-                score += 45.0 + bestWounds * 32.0;
+                score += 45.0 + bestAttackVal;
             } else if (d >= 0) {
-                score += Math.max(4.0, 26.0 - d * 5.0);
+                score += Math.max(4.0, 26.0 - d * 4.5);
+            }
+            if ("BOSS".equals(e.unitType) && engine.countAliveHeroesInZone(e.zone) > 0) {
+                score += 70.0;
             }
             if (e.slumbering) {
                 score += 12.0;
@@ -186,14 +192,42 @@ public final class OverlordAI {
         int curZone = e.zone;
         int movesLeft = e.movePoints;
 
+        int heroesHere = engine.countAliveHeroesInZone(curZone);
+        if (e.attackRange >= 2 && heroesHere > 0) {
+            int kiteCost = 1 + heroesHere;
+            if (movesLeft >= kiteCost) {
+                Hero threat = chooseTargetHero(state);
+                int[] distThreat = (threat != null) ? ScenarioGenerator.bfsDistances(state, threat.zone) : null;
+                int bestKiteZone = -1;
+                double bestKiteScore = -1e9;
+                for (int nb : state.zones.get(curZone).neighbors) {
+                    if (engine.isZoneSaturated(nb) || engine.countAliveHeroesInZone(nb) > 0) {
+                        continue;
+                    }
+                    Hero losTarget = pickBestHeroInRange(engine, state, e, nb);
+                    double ks = (losTarget != null ? 100.0 : 0.0)
+                        + (distThreat != null && distThreat[nb] >= 0 ? distThreat[nb] * 12.0 : 0.0);
+                    if (ks > bestKiteScore) {
+                        bestKiteScore = ks;
+                        bestKiteZone = nb;
+                    }
+                }
+                if (bestKiteZone >= 0) {
+                    cmds.add("MOVE " + e.id + " " + bestKiteZone);
+                    curZone = bestKiteZone;
+                    movesLeft -= kiteCost;
+                    Hero shotAfterKite = pickBestHeroInRange(engine, state, e, curZone);
+                    if (shotAfterKite != null) {
+                        cmds.add("ATTACK " + e.id + " " + shotAfterKite.id);
+                    }
+                    return;
+                }
+            }
+        }
+
         Hero bestTargetNow = pickBestHeroInRange(engine, state, e, curZone);
         if (bestTargetNow != null && (e.attackRange >= 2 || !"ARCHER".equals(e.unitType))) {
-            // Attack first if already positioned cleanly, or move closer to block/shoot
-            if (e.attackRange >= 2 && engine.countAliveHeroesInZone(curZone) > 0) {
-                // Step back if affordable to clear engagement, otherwise fire point-blank
-            }
             cmds.add("ATTACK " + e.id + " " + bestTargetNow.id);
-            // If unit still has moves left and target is not carrier in same zone, hold zone to inflict Hindrance
             return;
         }
 
@@ -213,7 +247,7 @@ public final class OverlordAI {
             int nextZone = -1;
             int bestD = dist[curZone];
             for (int nb : state.zones.get(curZone).neighbors) {
-                if (dist[nb] >= 0 && dist[nb] < bestD) {
+                if (!engine.isZoneSaturated(nb) && dist[nb] >= 0 && dist[nb] < bestD) {
                     bestD = dist[nb];
                     nextZone = nb;
                 }
@@ -290,11 +324,15 @@ public final class OverlordAI {
             if (!pickHeroDirectMatch(state, e, fromZone, h)) {
                 continue;
             }
+            int w = estimateWounds(engine, e, h);
+            int rem = h.reserve + h.fatigue;
             int d = dist[h.zone] >= 0 ? dist[h.zone] : 10;
-            // Prefer closest Hero (same-zone threat), tie-break carrier then lowest heroId
-            double s = (h.zone == fromZone ? 40.0 : -d * 10.0)
-                + (h.carryingCaptive ? 12.0 : 0.0)
-                + (5.0 - h.id);
+            double s = (w >= rem ? 500.0 : 0.0)
+                + (h.carryingCaptive ? 95.0 : 0.0)
+                + w * 40.0
+                + (20.0 - rem)
+                + (h.zone == fromZone ? 25.0 : -d * 5.0)
+                + (5.0 - h.id) * 0.1;
             if (s > bestScore) {
                 bestScore = s;
                 best = h;

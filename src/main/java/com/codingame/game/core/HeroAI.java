@@ -81,7 +81,7 @@ public final class HeroAI {
         for (Hero h : state.heroes) {
             if (!h.alive || simHeroRest[h.id]) continue;
 
-            int freeLeft = Math.max(0, h.freeMove - (h.carryingCaptive ? 1 : 0));
+            int freeLeft = Math.max(0, h.freeMove - h.encumbrancePenalty());
             int moveGemsLeft = h.exertMove;
             int meleeExertLeft = h.exertMelee;
             int rangedExertLeft = h.exertRanged;
@@ -143,19 +143,74 @@ public final class HeroAI {
                 }
             }
 
-            // Straightforward melee burst (1 gem on minions, up to 2 on Boss)
+            // Detonate Explosive Orb if it is the active DROP candidate and enemies share our zone
+            if (wouldDropExplosiveOrb(h)) {
+                boolean hasEnemyHere = false;
+                for (Enemy e : state.enemies) {
+                    if (simEnemyAlive[e.id] && e.zone == simHeroZones[h.id]) {
+                        hasEnemyHere = true;
+                        break;
+                    }
+                }
+                if (hasEnemyHere) {
+                    cmds.add("DROP " + h.id);
+                    for (Enemy e : state.enemies) {
+                        if (simEnemyAlive[e.id] && e.zone == simHeroZones[h.id]) {
+                            simEnemyHp[e.id] = Math.max(0, simEnemyHp[e.id] - 2);
+                            if (simEnemyHp[e.id] == 0) {
+                                simEnemyAlive[e.id] = false;
+                            }
+                        }
+                    }
+                    if (state.bossEnemyId >= 0 && !simEnemyAlive[state.bossEnemyId]) bossAlive = false;
+                }
+            }
+
+            // Lethal / optimal melee burst (up to 2 on Boss or armored minion, otherwise 1)
+            boolean attackedThisTurn = false;
             Enemy meleeTarget = pickMeleeTargetInZone(state, simHeroZones[h.id], simEnemyAlive, simEnemyHp);
             if (meleeTarget != null && h.meleeTier > 0 && meleeExertLeft > 0 && simHeroReserve[h.id] >= 1) {
                 int keepReserve = ("SANCTUM".equals(targetLabel(state, simHeroZones[h.id])) || meleeTarget.id == state.bossEnemyId) ? 0 : 1;
-                int avail = Math.min(meleeExertLeft, simHeroReserve[h.id] - keepReserve);
-                int g = Math.min(avail, "BOSS".equals(meleeTarget.unitType) ? 2 : 1);
+                int avail = Math.min(meleeExertLeft, Math.max(0, simHeroReserve[h.id] - keepReserve));
+                if (avail == 0 && simHeroReserve[h.id] >= 1 && GameConstants.calcHits(h.meleeTier, 1) - meleeTarget.armor >= simEnemyHp[meleeTarget.id]) {
+                    avail = 1;
+                }
+                int minionCap = Math.min(avail, 1);
+                int cap = "BOSS".equals(meleeTarget.unitType) ? Math.min(avail, 2) : minionCap;
+                int g = minGemsToDealDamage(h.meleeTier, meleeTarget.armor, simEnemyHp[meleeTarget.id], cap);
                 if (g >= 1 && g <= simHeroReserve[h.id]) {
                     cmds.add("MELEE " + h.id + " " + meleeTarget.id + " " + g);
                     meleeExertLeft -= g;
                     simHeroReserve[h.id] -= g;
+                    attackedThisTurn = true;
                     int dmg = Math.max(0, GameConstants.calcHits(h.meleeTier, g) - meleeTarget.armor);
                     applySimMeleeDamage(state, h, meleeTarget, dmg, simEnemyHp, simEnemyAlive);
                     if (state.bossEnemyId >= 0 && !simEnemyAlive[state.bossEnemyId]) bossAlive = false;
+                }
+            }
+
+            // Ranged LoS strike (only if not already attacked this turn)
+            if (!attackedThisTurn && h.rangedTier > 0 && rangedExertLeft > 0 && (!bossAlive || simHeroReserve[h.id] >= 7)) {
+                Enemy rangedTarget = pickRangedTarget(state, h, simHeroZones[h.id], simEnemyAlive, simEnemyHp);
+                if (rangedTarget != null) {
+                    int keepReserve = (rangedTarget.id == state.bossEnemyId) ? 0 : 1;
+                    int avail = Math.min(rangedExertLeft, Math.max(0, simHeroReserve[h.id] - keepReserve));
+                    if (avail == 0 && simHeroReserve[h.id] >= 1 && GameConstants.calcHits(h.rangedTier, 1) - rangedTarget.armor >= simEnemyHp[rangedTarget.id]) {
+                        avail = 1;
+                    }
+                    int cap = Math.min(avail, 1);
+                    int g = minGemsToDealDamage(h.rangedTier, rangedTarget.armor, simEnemyHp[rangedTarget.id], cap);
+                    if (g >= 1 && g <= simHeroReserve[h.id]) {
+                        cmds.add("RANGED " + h.id + " " + rangedTarget.id + " " + g);
+                        rangedExertLeft -= g;
+                        simHeroReserve[h.id] -= g;
+                        int dmg = Math.max(0, GameConstants.calcHits(h.rangedTier, g) - rangedTarget.armor);
+                        if (dmg > 0) {
+                            simEnemyHp[rangedTarget.id] = Math.max(0, simEnemyHp[rangedTarget.id] - dmg);
+                            if (simEnemyHp[rangedTarget.id] == 0) simEnemyAlive[rangedTarget.id] = false;
+                        }
+                        if (state.bossEnemyId >= 0 && !simEnemyAlive[state.bossEnemyId]) bossAlive = false;
+                    }
                 }
             }
         }
@@ -247,20 +302,33 @@ public final class HeroAI {
         return bestHop;
     }
 
+    private static boolean wouldDropExplosiveOrb(Hero h) {
+        if (h.inventory == null || h.inventory.isEmpty()) return false;
+        int dropIdx = 0;
+        for (int i = 1; i < h.inventory.size(); i++) {
+            if (GameConstants.itemWeight(h.inventory.get(i)) >= GameConstants.itemWeight(h.inventory.get(dropIdx))) {
+                dropIdx = i;
+            }
+        }
+        return h.inventory.get(dropIdx) == GameConstants.ITEM_EXPLOSIVE_ORB;
+    }
+
     private static Enemy pickRangedTarget(RaidState state, Hero h, int fromZone,
                                           boolean[] simEnemyAlive, int[] simEnemyHp) {
         Enemy best = null;
         double bestScore = -1e9;
         for (Enemy e : state.enemies) {
-            if (!simEnemyAlive[e.id] || !RaidEngine.hasLineOfSight(state, fromZone, e.zone)) {
+            if (!simEnemyAlive[e.id] || "BOSS".equals(e.unitType)
+                || !RaidEngine.hasLineOfSight(state, fromZone, e.zone)) {
+                continue;
+            }
+            boolean sameOrAdj = (e.zone == fromZone || state.zones.get(fromZone).neighbors.contains(e.zone));
+            if (!sameOrAdj) {
                 continue;
             }
             boolean isBoss = "BOSS".equals(e.unitType);
-            boolean sameOrAdj = (e.zone == fromZone || state.zones.get(fromZone).neighbors.contains(e.zone));
-            if (!isBoss && !sameOrAdj) {
-                continue;
-            }
-            double s = (isBoss ? 100.0 : 20.0) - simEnemyHp[e.id] * 2.0;
+            boolean lethal1 = GameConstants.calcHits(h.rangedTier, 1) - e.armor >= simEnemyHp[e.id];
+            double s = (isBoss ? 120.0 : 20.0) + (lethal1 ? 45.0 : 0.0) - simEnemyHp[e.id] * 2.0 - e.armor * 3.0;
             if (s > bestScore) {
                 bestScore = s;
                 best = e;
