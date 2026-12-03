@@ -345,15 +345,15 @@ public final class RaidEngine {
         h.meleeGemsSpent += gems;
         int hits = GameConstants.calcHits(h.meleeTier, gems);
         int dmg = Math.max(0, hits - target.armor);
-        state.fxQueue.add(new EventFx("SLASH", h.zone, target.zone));
-
         int overflow = Math.max(0, dmg - target.hp);
         applyDamageToEnemy(target, dmg, logs);
+        state.fxQueue.add(new EventFx("SLASH", h.zone, target.zone, 1, h.id, 2, target.id, dmg, !target.alive));
 
         if (overflow > 0 && "CLEAVE".equals(h.skill)) {
             for (Enemy other : state.enemies) {
                 if (other.alive && other.id != target.id && other.zone == h.zone) {
                     applyDamageToEnemy(other, overflow, logs);
+                    state.fxQueue.add(new EventFx("SLASH", h.zone, other.zone, 1, h.id, 2, other.id, overflow, !other.alive));
                     logs.add("CLEAVE spilled " + overflow + " damage to enemy " + other.id);
                     break;
                 }
@@ -381,8 +381,8 @@ public final class RaidEngine {
         h.rangedGemsSpent += gems;
         int hits = GameConstants.calcHits(h.rangedTier, gems);
         int dmg = Math.max(0, hits - target.armor);
-        state.fxQueue.add(new EventFx("FIREBALL", h.zone, target.zone));
         applyDamageToEnemy(target, dmg, logs);
+        state.fxQueue.add(new EventFx("FIREBALL", h.zone, target.zone, 1, h.id, 2, target.id, dmg, !target.alive));
     }
 
     private void handleHeroManip(int heroId, List<String> logs) {
@@ -634,10 +634,10 @@ public final class RaidEngine {
         int totalArmor = h.armor + restArmor + guardArmor;
         int wounds = Math.max(0, e.attackPower - totalArmor);
 
-        state.fxQueue.add(new EventFx(e.attackRange >= 2 ? "FIREBALL" : "SLASH", e.zone, h.zone));
         if (wounds > 0) {
             inflictHeroWounds(h, wounds, logs);
         }
+        state.fxQueue.add(new EventFx(e.attackRange >= 2 ? "FIREBALL" : "SLASH", e.zone, h.zone, 2, e.id, 1, h.id, wounds, !h.alive));
     }
 
     private boolean hasAllyWithSkillInZone(Hero target, String skillName) {

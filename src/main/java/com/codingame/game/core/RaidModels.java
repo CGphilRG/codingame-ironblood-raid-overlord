@@ -180,11 +180,30 @@ public final class RaidModels {
         public final String kind; // SLASH, FIREBALL, HEAL
         public final int fromZone;
         public final int toZone;
+        public final int attackerType; // 0=none, 1=hero, 2=enemy
+        public final int attackerId;
+        public final int targetType;   // 0=none, 1=hero, 2=enemy
+        public final int targetId;
+        public final int damage;
+        public final boolean killed;
 
         public EventFx(String kind, int fromZone, int toZone) {
+            this(kind, fromZone, toZone, 0, -1, 0, -1, 0, false);
+        }
+
+        public EventFx(String kind, int fromZone, int toZone,
+                       int attackerType, int attackerId,
+                       int targetType, int targetId,
+                       int damage, boolean killed) {
             this.kind = kind;
             this.fromZone = fromZone;
             this.toZone = toZone;
+            this.attackerType = attackerType;
+            this.attackerId = attackerId;
+            this.targetType = targetType;
+            this.targetId = targetId;
+            this.damage = damage;
+            this.killed = killed;
         }
     }
 

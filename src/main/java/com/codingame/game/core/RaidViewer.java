@@ -10,6 +10,7 @@ import com.codingame.gameengine.module.entities.Circle;
 import com.codingame.gameengine.module.entities.Curve;
 import com.codingame.gameengine.module.entities.GraphicEntityModule;
 import com.codingame.gameengine.module.entities.Group;
+import com.codingame.gameengine.module.entities.Line;
 import com.codingame.gameengine.module.entities.Polygon;
 import com.codingame.gameengine.module.entities.Rectangle;
 import com.codingame.gameengine.module.entities.Sprite;
@@ -81,6 +82,17 @@ public final class RaidViewer {
     private Sprite fxSlash;
     private Sprite fxBolt;
     private Sprite fxHeal;
+    private Line attackLine;
+    private Circle hitRing;
+    private Text dmgPopup;
+
+    // Exact last-placed coordinates & alive snapshots for hit/death animations
+    private int[] heroX;
+    private int[] heroY;
+    private boolean[] prevHeroAlive;
+    private int[] enemyX;
+    private int[] enemyY;
+    private boolean[] prevEnemyAlive;
 
     public RaidViewer(GraphicEntityModule graphic, TooltipModule tooltips, ToggleModule toggle,
                       RaidEngine engine, int viewerRole) {
@@ -105,6 +117,15 @@ public final class RaidViewer {
         int slotW = (cellW - 24) / 3;
         int slotH = (cellH - 24) / 2;
         unitSize = Math.max(42, Math.min(76, Math.min(slotW - 6, slotH - 6)));
+
+        heroX = new int[state.heroes.size()];
+        heroY = new int[state.heroes.size()];
+        prevHeroAlive = new boolean[state.heroes.size()];
+        for (Hero h : state.heroes) prevHeroAlive[h.id] = h.alive;
+        enemyX = new int[state.enemies.size()];
+        enemyY = new int[state.enemies.size()];
+        prevEnemyAlive = new boolean[state.enemies.size()];
+        for (Enemy e : state.enemies) prevEnemyAlive[e.id] = e.alive;
 
         createHeaderAndBackdrop(state, titleLabel);
         createHeroDashboard(state);
@@ -459,22 +480,27 @@ public final class RaidViewer {
             .setBaseWidth(fxSize).setBaseHeight(fxSize).setVisible(false).setZIndex(18);
         fxHeal = graphic.createSprite().setImage("fx_heal.png").setAnchor(0.5)
             .setBaseWidth(fxSize).setBaseHeight(fxSize).setVisible(false).setZIndex(18);
-        entityCount += 3;
+        attackLine = graphic.createLine()
+            .setLineWidth(5).setLineColor(0xf87171)
+            .setVisible(false).setZIndex(16);
+        hitRing = graphic.createCircle()
+            .setRadius(Math.max(24, unitSize / 2 + 6))
+            .setFillColor(0xef4444).setFillAlpha(0.28)
+            .setLineColor(0xfbbf24).setLineWidth(4)
+            .setVisible(false).setZIndex(17);
+        dmgPopup = graphic.createText("")
+            .setAnchor(0.5)
+            .setFontFamily("Lato").setFontSize(22).setFontWeight(Text.FontWeight.BOLDER)
+            .setFillColor(0xfef08a).setStrokeColor(0x000000).setStrokeThickness(4)
+            .setVisible(false).setZIndex(19);
+        entityCount += 6;
     }
 
     /**
-     * Synchronizes all entities with current RaidState and commits optional mid-turn frame.
+     * Synchronizes all entities with current RaidState and commits animated hit/death sub-frames.
      */
     public void refreshState(boolean midTurnCommit, boolean animateFx) {
         RaidState state = engine.getState();
-
-        if (animateFx && !state.fxQueue.isEmpty()) {
-            triggerFxStep(state);
-        } else {
-            fxSlash.setVisible(false);
-            fxBolt.setVisible(false);
-            fxHeal.setVisible(false);
-        }
 
         turnText.setText("ROUND " + state.round + " / " + state.maxRounds);
         String capStr = switch (state.captiveState) {
@@ -492,40 +518,158 @@ public final class RaidViewer {
         refreshHeroCards(state);
         refreshOverlordPanel(state);
         refreshZonesAndProps(state);
-        refreshTokensOnMap(state);
+        refreshTokensOnMap(state, animateFx);
         refreshRiverCards(state);
 
-        if (midTurnCommit) {
-            graphic.commitWorldState(0.5);
-            fxSlash.setVisible(false);
-            fxBolt.setVisible(false);
-            fxHeal.setVisible(false);
+        boolean hasKill = animateFx && hasNewlyKilled(state);
+        boolean hasEvents = animateFx && (!state.fxQueue.isEmpty() || hasKill);
+        Group hitTargetGroup = null;
+        boolean hitTargetAlive = false;
+
+        if (hasEvents) {
+            EventFx primary = pickPrimaryFx(state.fxQueue);
+            triggerFxStep(state, primary);
+            if (primary != null && primary.targetType != 0) {
+                hitTargetGroup = resolveUnitGroup(primary.targetType, primary.targetId);
+                hitTargetAlive = isUnitAlive(state, primary.targetType, primary.targetId);
+                if (hitTargetGroup != null) {
+                    hitTargetGroup.setScale(1.18, Curve.EASE_OUT).setAlpha(0.70, Curve.EASE_OUT);
+                }
+            }
+            graphic.commitWorldState(midTurnCommit ? 0.45 : 0.72);
+
+            if (hitTargetGroup != null && hitTargetAlive) {
+                hitTargetGroup.setScale(1.0, Curve.EASE_IN_AND_OUT).setAlpha(1.0, Curve.EASE_IN_AND_OUT);
+            }
+            for (Hero h : state.heroes) {
+                if (!h.alive && prevHeroAlive[h.id]) {
+                    heroGroups.get(h.id)
+                        .setScale(0.15, Curve.EASE_IN)
+                        .setAlpha(0.0, Curve.EASE_IN)
+                        .setRotation(0.8, Curve.EASE_IN);
+                }
+            }
+            for (Enemy e : state.enemies) {
+                if (!e.alive && prevEnemyAlive[e.id]) {
+                    enemyGroups.get(e.id)
+                        .setScale(0.15, Curve.EASE_IN)
+                        .setAlpha(0.0, Curve.EASE_IN)
+                        .setRotation(0.8, Curve.EASE_IN);
+                }
+            }
+            hideAllCombatFx();
+            graphic.commitWorldState(midTurnCommit ? 0.55 : 0.96);
+            for (Hero h : state.heroes) {
+                if (!h.alive) heroGroups.get(h.id).setVisible(false);
+            }
+            for (Enemy e : state.enemies) {
+                if (!e.alive) enemyGroups.get(e.id).setVisible(false);
+            }
+        } else {
+            hideAllCombatFx();
+            if (midTurnCommit) {
+                graphic.commitWorldState(0.5);
+            }
+        }
+
+        for (Hero h : state.heroes) prevHeroAlive[h.id] = h.alive;
+        for (Enemy e : state.enemies) prevEnemyAlive[e.id] = e.alive;
+    }
+
+    private boolean hasNewlyKilled(RaidState state) {
+        for (Hero h : state.heroes) {
+            if (!h.alive && prevHeroAlive[h.id]) return true;
+        }
+        for (Enemy e : state.enemies) {
+            if (!e.alive && prevEnemyAlive[e.id]) return true;
+        }
+        return false;
+    }
+
+    private EventFx pickPrimaryFx(List<EventFx> queue) {
+        EventFx best = null;
+        for (EventFx fx : queue) {
+            if (fx.killed) return fx;
+            if (best == null || ("HEAL".equals(best.kind) && !"HEAL".equals(fx.kind))) {
+                best = fx;
+            }
+        }
+        return best;
+    }
+
+    private void hideAllCombatFx() {
+        fxSlash.setVisible(false);
+        fxBolt.setVisible(false);
+        fxHeal.setVisible(false);
+        attackLine.setVisible(false);
+        hitRing.setVisible(false);
+        dmgPopup.setVisible(false);
+    }
+
+    private void triggerFxStep(RaidState state, EventFx primary) {
+        hideAllCombatFx();
+        if (primary == null) return;
+
+        Zone to = state.zones.get(primary.toZone);
+        int tx = zoneCenterX(state, to.gx);
+        int ty = zoneCenterY(state, to.gy);
+        if (primary.targetType == 1 && primary.targetId >= 0 && primary.targetId < heroX.length) {
+            tx = heroX[primary.targetId];
+            ty = heroY[primary.targetId];
+        } else if (primary.targetType == 2 && primary.targetId >= 0 && primary.targetId < enemyX.length) {
+            tx = enemyX[primary.targetId];
+            ty = enemyY[primary.targetId];
+        }
+
+        Sprite icon = "FIREBALL".equals(primary.kind) ? fxBolt
+            : ("HEAL".equals(primary.kind) ? fxHeal : fxSlash);
+        icon.setX(tx, Curve.IMMEDIATE).setY(ty, Curve.IMMEDIATE).setVisible(true);
+
+        if (primary.attackerType != 0 && primary.targetType != 0) {
+            int ax = tx;
+            int ay = ty;
+            if (primary.attackerType == 1 && primary.attackerId >= 0 && primary.attackerId < heroX.length) {
+                ax = heroX[primary.attackerId];
+                ay = heroY[primary.attackerId];
+            } else if (primary.attackerType == 2 && primary.attackerId >= 0 && primary.attackerId < enemyX.length) {
+                ax = enemyX[primary.attackerId];
+                ay = enemyY[primary.attackerId];
+            }
+            if (ax != tx || ay != ty) {
+                attackLine
+                    .setLineColor(primary.attackerType == 1 ? 0x60a5fa : 0xef4444)
+                    .setX(ax, Curve.IMMEDIATE).setY(ay, Curve.IMMEDIATE)
+                    .setX2(tx, Curve.IMMEDIATE).setY2(ty, Curve.IMMEDIATE)
+                    .setVisible(true);
+            }
+            hitRing
+                .setLineColor(primary.killed ? 0xfacc15 : 0xfbbf24)
+                .setFillColor(primary.attackerType == 1 ? 0x3b82f6 : 0xef4444)
+                .setX(tx, Curve.IMMEDIATE).setY(ty, Curve.IMMEDIATE)
+                .setVisible(true);
+
+            String dmgStr = primary.killed
+                ? ("-" + primary.damage + " KO!")
+                : (primary.damage > 0 ? "-" + primary.damage : "BLOCKED");
+            dmgPopup
+                .setText(dmgStr)
+                .setFillColor(primary.killed ? 0xfef08a : (primary.damage > 0 ? 0xfca5a5 : 0xcbd5e1))
+                .setX(tx, Curve.IMMEDIATE)
+                .setY(ty - unitSize / 2 - 14, Curve.IMMEDIATE)
+                .setVisible(true);
         }
     }
 
-    private void triggerFxStep(RaidState state) {
-        RaidModels.EventFx slash = null;
-        RaidModels.EventFx bolt = null;
-        RaidModels.EventFx heal = null;
-        for (EventFx fx : state.fxQueue) {
-            if ("SLASH".equals(fx.kind)) slash = fx;
-            if ("FIREBALL".equals(fx.kind)) bolt = fx;
-            if ("HEAL".equals(fx.kind)) heal = fx;
-        }
-        placeFx(fxSlash, slash, state);
-        placeFx(fxBolt, bolt, state);
-        placeFx(fxHeal, heal, state);
+    private Group resolveUnitGroup(int unitKind, int unitId) {
+        if (unitKind == 1 && unitId >= 0 && unitId < heroGroups.size()) return heroGroups.get(unitId);
+        if (unitKind == 2 && unitId >= 0 && unitId < enemyGroups.size()) return enemyGroups.get(unitId);
+        return null;
     }
 
-    private void placeFx(Sprite sp, EventFx fx, RaidState state) {
-        if (fx == null) {
-            sp.setVisible(false);
-            return;
-        }
-        Zone to = state.zones.get(fx.toZone);
-        sp.setX(zoneCenterX(state, to.gx), Curve.IMMEDIATE)
-            .setY(zoneCenterY(state, to.gy), Curve.IMMEDIATE)
-            .setVisible(true);
+    private boolean isUnitAlive(RaidState state, int unitKind, int unitId) {
+        if (unitKind == 1 && unitId >= 0 && unitId < state.heroes.size()) return state.heroes.get(unitId).alive;
+        if (unitKind == 2 && unitId >= 0 && unitId < state.enemies.size()) return state.enemies.get(unitId).alive;
+        return false;
     }
 
     private void refreshHeroCards(RaidState state) {
@@ -572,8 +716,8 @@ public final class RaidViewer {
         for (Zone z : state.zones) {
             zoneLabels.get(z.id).setText(buildZoneTag(z));
             tooltips.setTooltipText(zoneGroups.get(z.id),
-                String.format("Zone %d (%d,%d)\nOccupancy: %d/%d\nNeighbors: %s\nEnemies: %d | Heroes: %d",
-                    z.id, z.gx, z.gy,
+                String.format("Zone %d — %s (%d,%d)\nOccupancy: %d/%d\nNeighbors: %s\nEnemies: %d | Heroes: %d",
+                    z.id, zoneTypeName(z), z.gx, z.gy,
                     engine.countAllLivingModelsInZone(z.id), GameConstants.getZoneCapacity(z.type),
                     z.neighbors, engine.countActiveEnemiesInZone(z.id), engine.countAliveHeroesInZone(z.id)));
             Sprite hm = hutMarkerSprites.get(z.id);
@@ -600,7 +744,7 @@ public final class RaidViewer {
         }
     }
 
-    private void refreshTokensOnMap(RaidState state) {
+    private void refreshTokensOnMap(RaidState state, boolean keepNewlyDead) {
         // Unified non-overlapping 2x3 grid per zone shared across all Heroes & Enemies
         Map<Integer, Integer> zoneSlotCounts = new HashMap<>();
         int stepX = (cellW - 24) / 3;
@@ -608,7 +752,8 @@ public final class RaidViewer {
 
         for (Hero h : state.heroes) {
             Group g = heroGroups.get(h.id);
-            if (!h.alive) {
+            boolean justDied = !h.alive && prevHeroAlive[h.id];
+            if (!h.alive && !(keepNewlyDead && justDied)) {
                 g.setVisible(false);
                 continue;
             }
@@ -619,8 +764,13 @@ public final class RaidViewer {
             int row = (slot / 3) % 2;
             int ox = (col - 1) * stepX;
             int oy = (row == 0) ? -rowOffset : rowOffset;
-            g.setX(zoneCenterX(state, z.gx) + ox, Curve.EASE_IN_AND_OUT)
-                .setY(zoneCenterY(state, z.gy) + oy, Curve.EASE_IN_AND_OUT)
+            int tx = zoneCenterX(state, z.gx) + ox;
+            int ty = zoneCenterY(state, z.gy) + oy;
+            heroX[h.id] = tx;
+            heroY[h.id] = ty;
+            g.setX(tx, Curve.EASE_IN_AND_OUT)
+                .setY(ty, Curve.EASE_IN_AND_OUT)
+                .setScale(1.0).setRotation(0.0).setAlpha(1.0)
                 .setVisible(true);
             heroBadgeTexts.get(h.id).setText("H" + h.id + "(" + h.reserve + "/" + h.remainingGems() + ")");
             tooltips.setTooltipText(g, String.format("Hero %d (%s) Zone %d\nReserve %d | Fatigue %d | Wounds %d",
@@ -629,7 +779,8 @@ public final class RaidViewer {
 
         for (Enemy e : state.enemies) {
             Group g = enemyGroups.get(e.id);
-            if (!e.alive) {
+            boolean justDied = !e.alive && prevEnemyAlive[e.id];
+            if (!e.alive && !(keepNewlyDead && justDied)) {
                 g.setVisible(false);
                 continue;
             }
@@ -640,8 +791,13 @@ public final class RaidViewer {
             int row = (slot / 3) % 2;
             int ox = (col - 1) * stepX;
             int oy = (row == 0) ? -rowOffset : rowOffset;
-            g.setX(zoneCenterX(state, z.gx) + ox, Curve.EASE_IN_AND_OUT)
-                .setY(zoneCenterY(state, z.gy) + oy, Curve.EASE_IN_AND_OUT)
+            int tx = zoneCenterX(state, z.gx) + ox;
+            int ty = zoneCenterY(state, z.gy) + oy;
+            enemyX[e.id] = tx;
+            enemyY[e.id] = ty;
+            g.setX(tx, Curve.EASE_IN_AND_OUT)
+                .setY(ty, Curve.EASE_IN_AND_OUT)
+                .setScale(1.0).setRotation(0.0)
                 .setAlpha(e.slumbering ? 0.45 : 1.0)
                 .setVisible(true);
             String shortTag = "BOSS".equals(e.unitType) ? "BOSS" : e.unitType.substring(0, 2);
@@ -703,6 +859,16 @@ public final class RaidViewer {
             case GameConstants.ZONE_HUT -> 0x78350f;
             case GameConstants.ZONE_REINFORCEMENT -> 0x7f1d1d;
             default -> 0x1f2937;
+        };
+    }
+
+    private static String zoneTypeName(Zone z) {
+        return switch (z.type) {
+            case GameConstants.ZONE_EXIT -> "Exit (Extraction)";
+            case GameConstants.ZONE_SANCTUM -> "Sanctum (Boss Lair)";
+            case GameConstants.ZONE_HUT -> z.hutSearched ? "Hut (Searched)" : "Hut (Unsearched)";
+            case GameConstants.ZONE_REINFORCEMENT -> "Reinforcement (Spawn)";
+            default -> "Courtyard";
         };
     }
 
