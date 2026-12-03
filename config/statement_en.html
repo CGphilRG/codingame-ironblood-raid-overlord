@@ -34,7 +34,17 @@
       <h3 style="font-size: 16px; font-weight: 700; padding-top: 10px">Unexecutable Actions &amp; Viewer</h3>
       <ul>
         <li>Valid-syntax commands whose target or budget fails (activating a <const>3</const>rd tile, dredging an alive tile, attacking out of LoS) are safely ignored.</li>
-        <li>Use the viewer's <b>RENDER MODE</b> toggle to switch between <b>RPG SPRITES</b> and <b>GEOMETRIC DEBUG</b>.</li>
+        <li>Use the viewer's <b>RENDER MODE</b> toggle to switch between <b>RPG SPRITES</b> (clean tabletop view) and <b>GEOMETRIC DEBUG</b> (reveals zone IDs, <const>HUT?</const>/<const>HUT(ok)</const>/<const>REINF</const>/<const>EXIT</const>/<const>SANCTUM</const> tags, and unit HP/reserve badges).</li>
+      </ul>
+
+      <h3 style="font-size: 16px; font-weight: 700; padding-top: 10px">Zone &amp; Visual Legend</h3>
+      <ul>
+        <li><b>Courtyard (<var>zoneType</var> = <const>0</const>):</b> Open stone courtyard; capacity <const>6</const> models, allows Line of Sight.</li>
+        <li><b>Hut (<var>zoneType</var> = <const>1</const>):</b> Wooden timber hut; capacity <const>5</const> models, blocks Line of Sight across walls. A bright brazier torch indicates an unsearched Hut; dimmed means searched.</li>
+        <li><b>Sanctum (<var>zoneType</var> = <const>2</const>):</b> Purple runic Sanctum where your Boss guards the citadel; capacity <const>6</const> models.</li>
+        <li><b>Exit (<var>zoneType</var> = <const>3</const>):</b> Blue extraction archway Heroes aim to reach; capacity <const>6</const> models.</li>
+        <li><b>Reinforcement (<var>zoneType</var> = <const>4</const>):</b> Crimson spawn pentagram where slain minions return via <action>REINFORCE</action>; capacity <const>6</const> models.</li>
+        <li><b>Props, Captive &amp; Action Icons:</b> Closed/open chests track loot; the golden-ringed <b>Captive</b> medallion appears once dropped or carried; <b>Crossed Steel Blades</b> mark a Melee strike, a <b>Flaming Bolt</b> marks a Ranged attack, and a <b>Glowing Emerald Gem</b> marks Gem Recovery, <action>MANIP</action>, or <action>REINFORCE</action>.</li>
       </ul>
 
       <!-- VICTORY CONDITIONS -->

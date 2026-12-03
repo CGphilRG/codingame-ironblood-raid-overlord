@@ -41,6 +41,7 @@ public final class RaidViewer {
 
     private int cellW;
     private int cellH;
+    private int unitSize;
     private int entityCount = 0;
 
     private Text turnText;
@@ -101,6 +102,9 @@ public final class RaidViewer {
         RaidState state = engine.getState();
         cellW = Math.min(265, (MAP_W - 20) / state.cols);
         cellH = Math.min(240, (MAP_H - 20) / state.rows);
+        int slotW = (cellW - 24) / 3;
+        int slotH = (cellH - 24) / 2;
+        unitSize = Math.max(42, Math.min(76, Math.min(slotW - 6, slotH - 6)));
 
         createHeaderAndBackdrop(state, titleLabel);
         createHeroDashboard(state);
@@ -280,6 +284,7 @@ public final class RaidViewer {
                 .setX(-(cellW - 24) / 2).setY(-(cellH - 22) / 2)
                 .setFontFamily("Lato").setFontSize(24).setFontWeight(Text.FontWeight.BOLD)
                 .setFillColor(0xffffff).setStrokeColor(0x000000).setStrokeThickness(3);
+            toggle.displayOnToggleState(lbl, "renderMode", false);
             zoneLabels.add(lbl);
             entityCount++;
 
@@ -335,27 +340,34 @@ public final class RaidViewer {
         }
 
         // Captive medallion marker
+        int capSize = (int) Math.round(unitSize * 0.88);
+        Circle capRing = graphic.createCircle()
+            .setRadius((int) Math.round(unitSize * 0.48))
+            .setFillColor(0xfacc15).setFillAlpha(0.28)
+            .setLineColor(0xfacc15).setLineWidth(3);
         Sprite capSprite = graphic.createSprite()
             .setImage("token_captive.png")
             .setAnchor(0.5)
-            .setBaseWidth(52).setBaseHeight(52);
-        captiveGroup = graphic.createGroup(capSprite).setZIndex(14).setVisible(false);
-        entityCount += 2;
+            .setBaseWidth(capSize).setBaseHeight(capSize);
+        captiveGroup = graphic.createGroup(capRing, capSprite).setZIndex(14).setVisible(false);
+        tooltips.setTooltipText(captiveGroup, "Captive (Objective)");
+        entityCount += 3;
     }
 
     private void createUnitTokens(RaidState state) {
+        int heroDbgRadius = Math.max(16, unitSize / 3);
         for (Hero h : state.heroes) {
             Sprite sp = graphic.createSprite()
                 .setImage(h.sprite)
-                .setAnchor(0.5).setBaseWidth(54).setBaseHeight(54);
+                .setAnchor(0.5).setBaseWidth(unitSize).setBaseHeight(unitSize);
             toggle.displayOnToggleState(sp, "renderMode", true);
 
             Circle dbg = graphic.createCircle()
-                .setRadius(20).setFillColor(0x2563eb).setLineColor(0xffffff).setLineWidth(3);
+                .setRadius(heroDbgRadius).setFillColor(0x2563eb).setLineColor(0xffffff).setLineWidth(3);
             toggle.displayOnToggleState(dbg, "renderMode", false);
 
             Text badge = graphic.createText("H" + h.id)
-                .setX(0).setY(28).setAnchor(0.5)
+                .setX(0).setY(unitSize / 2 + 8).setAnchor(0.5)
                 .setFontFamily("Lato").setFontSize(16).setFontWeight(Text.FontWeight.BOLDER)
                 .setFillColor(0x93c5fd).setStrokeColor(0x000000).setStrokeThickness(3);
             toggle.displayOnToggleState(badge, "renderMode", false);
@@ -367,21 +379,26 @@ public final class RaidViewer {
         }
 
         for (Enemy e : state.enemies) {
+            boolean isBoss = "BOSS".equals(e.unitType);
+            int eSize = isBoss ? (int) Math.round(unitSize * 1.12) : (int) Math.round(unitSize * 0.92);
+            int dr = isBoss ? Math.max(18, (int) Math.round(unitSize * 0.34))
+                            : Math.max(14, (int) Math.round(unitSize * 0.28));
+
             Sprite sp = graphic.createSprite()
                 .setImage(e.sprite)
                 .setAnchor(0.5)
-                .setBaseWidth("BOSS".equals(e.unitType) ? 62 : 48)
-                .setBaseHeight("BOSS".equals(e.unitType) ? 62 : 48);
+                .setBaseWidth(eSize)
+                .setBaseHeight(eSize);
             toggle.displayOnToggleState(sp, "renderMode", true);
 
-            int dColor = "BOSS".equals(e.unitType) ? 0x9333ea : 0xdc2626;
+            int dColor = isBoss ? 0x9333ea : 0xdc2626;
             Polygon dbg = graphic.createPolygon()
-                .addPoint(0, -18).addPoint(18, 0).addPoint(0, 18).addPoint(-18, 0)
+                .addPoint(0, -dr).addPoint(dr, 0).addPoint(0, dr).addPoint(-dr, 0)
                 .setFillColor(dColor).setLineColor(0xffffff).setLineWidth(2);
             toggle.displayOnToggleState(dbg, "renderMode", false);
 
             Text badge = graphic.createText("E" + e.id)
-                .setX(0).setY(26).setAnchor(0.5)
+                .setX(0).setY(eSize / 2 + 7).setAnchor(0.5)
                 .setFontFamily("Lato").setFontSize(15).setFontWeight(Text.FontWeight.BOLDER)
                 .setFillColor(0xfca5a5).setStrokeColor(0x000000).setStrokeThickness(3);
             toggle.displayOnToggleState(badge, "renderMode", false);
@@ -409,6 +426,7 @@ public final class RaidViewer {
         entityCount++;
 
         int slotW = (MAP_W - 28) / state.allTiles.size();
+        int tilePortraitSize = Math.min(54, Math.max(38, slotW - 28));
         for (RiverTile tile : state.allTiles) {
             Rectangle rect = graphic.createRectangle()
                 .setX(0).setY(0).setWidth(slotW - 10).setHeight(136)
@@ -417,8 +435,8 @@ public final class RaidViewer {
 
             Sprite tilePortrait = graphic.createSprite()
                 .setImage(tile.sprite)
-                .setX((slotW - 10) / 2).setY(34).setAnchor(0.5)
-                .setBaseWidth(46).setBaseHeight(46);
+                .setX((slotW - 10) / 2).setY(36).setAnchor(0.5)
+                .setBaseWidth(tilePortraitSize).setBaseHeight(tilePortraitSize);
 
             Text label = graphic.createText(tile.unitType)
                 .setX((slotW - 10) / 2).setY(98).setAnchor(0.5)
@@ -434,12 +452,13 @@ public final class RaidViewer {
     }
 
     private void createFxSprites() {
+        int fxSize = (int) Math.round(unitSize * 1.35);
         fxSlash = graphic.createSprite().setImage("fx_slash.png").setAnchor(0.5)
-            .setBaseWidth(88).setBaseHeight(88).setVisible(false).setZIndex(18);
+            .setBaseWidth(fxSize).setBaseHeight(fxSize).setVisible(false).setZIndex(18);
         fxBolt = graphic.createSprite().setImage("fx_fireball.png").setAnchor(0.5)
-            .setBaseWidth(88).setBaseHeight(88).setVisible(false).setZIndex(18);
+            .setBaseWidth(fxSize).setBaseHeight(fxSize).setVisible(false).setZIndex(18);
         fxHeal = graphic.createSprite().setImage("fx_heal.png").setAnchor(0.5)
-            .setBaseWidth(88).setBaseHeight(88).setVisible(false).setZIndex(18);
+            .setBaseWidth(fxSize).setBaseHeight(fxSize).setVisible(false).setZIndex(18);
         entityCount += 3;
     }
 
@@ -504,7 +523,9 @@ public final class RaidViewer {
             return;
         }
         Zone to = state.zones.get(fx.toZone);
-        sp.setX(zoneCenterX(state, to.gx)).setY(zoneCenterY(state, to.gy)).setVisible(true);
+        sp.setX(zoneCenterX(state, to.gx), Curve.IMMEDIATE)
+            .setY(zoneCenterY(state, to.gy), Curve.IMMEDIATE)
+            .setVisible(true);
     }
 
     private void refreshHeroCards(RaidState state) {
@@ -582,7 +603,8 @@ public final class RaidViewer {
     private void refreshTokensOnMap(RaidState state) {
         // Unified non-overlapping 2x3 grid per zone shared across all Heroes & Enemies
         Map<Integer, Integer> zoneSlotCounts = new HashMap<>();
-        int stepX = Math.max(58, (cellW - 28) / 3);
+        int stepX = (cellW - 24) / 3;
+        int rowOffset = Math.max(24, (cellH - 24) / 4);
 
         for (Hero h : state.heroes) {
             Group g = heroGroups.get(h.id);
@@ -596,7 +618,7 @@ public final class RaidViewer {
             int col = slot % 3;
             int row = (slot / 3) % 2;
             int ox = (col - 1) * stepX;
-            int oy = (row == 0) ? -22 : 46;
+            int oy = (row == 0) ? -rowOffset : rowOffset;
             g.setX(zoneCenterX(state, z.gx) + ox, Curve.EASE_IN_AND_OUT)
                 .setY(zoneCenterY(state, z.gy) + oy, Curve.EASE_IN_AND_OUT)
                 .setVisible(true);
@@ -617,7 +639,7 @@ public final class RaidViewer {
             int col = slot % 3;
             int row = (slot / 3) % 2;
             int ox = (col - 1) * stepX;
-            int oy = (row == 0) ? -22 : 46;
+            int oy = (row == 0) ? -rowOffset : rowOffset;
             g.setX(zoneCenterX(state, z.gx) + ox, Curve.EASE_IN_AND_OUT)
                 .setY(zoneCenterY(state, z.gy) + oy, Curve.EASE_IN_AND_OUT)
                 .setAlpha(e.slumbering ? 0.45 : 1.0)
