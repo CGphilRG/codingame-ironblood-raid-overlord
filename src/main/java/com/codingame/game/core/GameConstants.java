@@ -102,13 +102,13 @@ public final class GameConstants {
     }
 
     public static final HeroTemplate HERO_BARBARIAN = new HeroTemplate(
-        "BARBARIAN", 11, 2, TIER_RED, TIER_NONE, 1, EXERT_MOVE, 4, 0, EXERT_MANIP, "CLEAVE", "hero_fighter.png");
+        "BARBARIAN", 11, 2, TIER_RED, TIER_NONE, 1, EXERT_MOVE, 4, 0, EXERT_MANIP, "CLEAVE", "token_barbarian.png");
     public static final HeroTemplate HERO_SCOUT = new HeroTemplate(
-        "SCOUT", 10, 3, TIER_ORANGE, TIER_YELLOW, 0, EXERT_MOVE, 3, 2, EXERT_MANIP, "EVASIVE", "hero_cleric.png");
+        "SCOUT", 10, 3, TIER_ORANGE, TIER_YELLOW, 0, EXERT_MOVE, 3, 2, EXERT_MANIP, "EVASIVE", "token_scout.png");
     public static final HeroTemplate HERO_MYSTIC = new HeroTemplate(
-        "MYSTIC", 10, 2, TIER_YELLOW, TIER_RED, 0, EXERT_MOVE, 2, 4, EXERT_MANIP, "WARD", "hero_mage.png");
+        "MYSTIC", 10, 2, TIER_YELLOW, TIER_RED, 0, EXERT_MOVE, 2, 4, EXERT_MANIP, "WARD", "token_mystic.png");
     public static final HeroTemplate HERO_HUNTRESS = new HeroTemplate(
-        "HUNTRESS", 10, 2, TIER_ORANGE, TIER_ORANGE, 1, EXERT_MOVE, 3, 3, EXERT_MANIP, "GUARD", "hero_cleric.png");
+        "HUNTRESS", 10, 2, TIER_ORANGE, TIER_ORANGE, 1, EXERT_MOVE, 3, 3, EXERT_MANIP, "GUARD", "token_huntress.png");
 
     /**
      * Static template defining one Overlord unit tile or event tile in the Runic River.
@@ -140,15 +140,15 @@ public final class GameConstants {
     }
 
     public static final UnitTemplate UNIT_GUARD = new UnitTemplate(
-        "GUARD", 2, 2, 1, 3, 1, 2, 2, "monster_skeleton.png");
+        "GUARD", 2, 2, 1, 3, 1, 2, 2, "token_guard.png");
     public static final UnitTemplate UNIT_ARCHER = new UnitTemplate(
-        "ARCHER", 2, 1, 0, 3, 2, 2, 2, "minion_wraith.png");
+        "ARCHER", 2, 1, 0, 3, 2, 2, 2, "token_archer.png");
     public static final UnitTemplate UNIT_BEAST = new UnitTemplate(
-        "BEAST", 2, 2, 0, 2, 1, 3, 2, "minion_hound.png");
+        "BEAST", 2, 2, 0, 2, 1, 3, 2, "token_beast.png");
     public static final UnitTemplate UNIT_BRUTE = new UnitTemplate(
-        "BRUTE", 1, 5, 2, 4, 1, 2, 3, "monster_skeleton.png");
+        "BRUTE", 1, 5, 2, 4, 1, 2, 3, "token_brute.png");
     public static final UnitTemplate UNIT_BOSS = new UnitTemplate(
-        "BOSS", 1, 10, 2, 4, 2, 2, 99, "minion_wraith.png");
+        "BOSS", 1, 10, 2, 4, 2, 2, 99, "token_boss.png");
     public static final UnitTemplate UNIT_EVENT = new UnitTemplate(
         "EVENT", 0, 0, 0, 0, 0, 0, 99, "torch.png");
 }
