@@ -910,8 +910,12 @@ public final class RaidEngine {
             state.zones.size(), state.heroes.size(), state.allTiles.size(),
             state.recoverRate, state.reinforcePower));
         for (Zone z : state.zones) {
-            lines.add(String.format("%d %d %d %d %d %d %d %d",
-                z.id, z.gx, z.gy, z.type, z.nNorth, z.nEast, z.nSouth, z.nWest));
+            lines.add(String.format("%d %d %d %c%c%c%c",
+                z.gx, z.gy, z.type,
+                z.nNorth >= 0 ? '1' : '0',
+                z.nEast >= 0 ? '1' : '0',
+                z.nSouth >= 0 ? '1' : '0',
+                z.nWest >= 0 ? '1' : '0'));
         }
         for (Hero h : state.heroes) {
             lines.add(String.format("%d %s %d %d %d %d %d %d %d",

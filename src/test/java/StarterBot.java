@@ -18,7 +18,12 @@ public class StarterBot {
         in.nextInt(); // recoverRate
         in.nextInt(); // reinforcePower
 
-        for (int i = 0; i < zoneCount * 8; i++) in.nextInt();
+        for (int i = 0; i < zoneCount; i++) {
+            in.nextInt(); // gx
+            in.nextInt(); // gy
+            in.nextInt(); // zoneType
+            in.next();    // exitsMask (NESW)
+        }
         for (int i = 0; i < heroCount; i++) {
             in.nextInt();
             in.next(); // archetype

@@ -5,5 +5,5 @@
   },
   "testIn": "42 1",
   "isTest": "true",
-  "isValidator": "true"
+  "isValidator": "false"
 }

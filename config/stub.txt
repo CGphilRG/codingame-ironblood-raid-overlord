@@ -1,5 +1,5 @@
 read role:int maxRounds:int cols:int rows:int zoneCount:int heroCount:int tileCount:int recoverRate:int reinforcePower:int
-loop zoneCount read zoneId:int gx:int gy:int zoneType:int nNorth:int nEast:int nSouth:int nWest:int
+loop zoneCount read gx:int gy:int zoneType:int exitsMask:word(4)
 loop heroCount read initHeroId:int archetype:word(16) totalGems:int freeMove:int meleeTier:int rangedTier:int heroArmor:int exertMelee:int exertRanged:int
 loop tileCount read initTileId:int unitType:word(12) maxModels:int maxHp:int tileArmor:int atkPower:int atkRange:int movePts:int reinforceCost:int
 gameloop
@@ -25,14 +25,10 @@ heroCount: Number of Heroes in raid party
 tileCount: Number of Overlord River tiles
 recoverRate: Overlord gems recovered per Overlord turn
 reinforcePower: Reinforcement points granted by EVENT tile
-zoneId: Unique zone index
-gx: Column index
+gx: Column index (zones are ordered row-major, so zoneId = gy * cols + gx)
 gy: Row index
 zoneType: 0=CLEARING, 1=HUT, 2=SANCTUM, 3=EXIT, 4=REINFORCEMENT
-nNorth: Connected north neighbor or -1
-nEast: Connected east neighbor or -1
-nSouth: Connected south neighbor or -1
-nWest: Connected west neighbor or -1
+exitsMask: 4-bit binary NESW path mask (1=open path, 0=blocked wall)
 initHeroId: Hero identifier
 archetype: BARBARIAN, SCOUT, MYSTIC, or HUNTRESS
 totalGems: Hero total gem pool

@@ -1,47 +1,113 @@
 <div class="statement-body">
-  <!-- GOAL -->
+  <!-- 1. APERCU -->
   <div class="statement-section statement-goal">
-    <h1><span class="icon icon-goal">&nbsp;</span><span>Objectif</span></h1>
+    <h1><span class="icon icon-goal">&nbsp;</span><span>1. Objectif &amp; Aper&ccedil;u</span></h1>
     <div class="statement-goal-content">
-      Puzzle d'Optimisation Solo. Incarnez l'<b>Overlord</b> et ma&icirc;trisez votre <b>Rivi&egrave;re Runique</b> dans un village fortifi&eacute; en <b>Zones</b> : repoussez l'IA des H&eacute;ros, prot&eacute;gez le Boss et la Captive jusqu'au tour <var>maxRounds</var> (ou &eacute;liminez tous les H&eacute;ros), tout en maximisant les blessures inflig&eacute;es et votre r&eacute;serve de gemmes !
+      <p><b>Captives Raid: Overlord</b> est un puzzle d'optimisation solo o&ugrave; vous incarnez l'<b>Overlord</b> et ma&icirc;trisez votre <b>Rivi&egrave;re Runique</b> pour stopper l'IA des <b>H&eacute;ros</b>.</p>
+      <ul>
+        <li><b>R&ocirc;le &amp; Adversaire :</b> vous commandez vos sbires et le Boss du Sanctuaire face &agrave; <var>heroCount</var> = <const>2</const> ou <const>3</const> H&eacute;ros IA.</li>
+        <li><b>Objectif :</b> &eacute;liminer tous les H&eacute;ros ou les emp&ecirc;cher de s'extraire avec la Captive apr&egrave;s la mort du Boss jusqu'&agrave; la fin du round <var>maxRounds</var>.</li>
+        <li><b>Dur&eacute;e :</b> <const>10</const> ou <const>11</const> rounds (<var>maxRounds</var>).</li>
+      </ul>
     </div>
   </div>
 
-  <!-- RULES -->
+  <!-- REGLES -->
   <div class="statement-section statement-rules">
     <h1><span class="icon icon-rules">&nbsp;</span><span>R&egrave;gles</span></h1>
     <div class="statement-rules-content">
-      <p>La partie dure <const>10</const> ou <const>11</const> rounds (<const>20</const>&ndash;<const>24</const> Zones) : l'<b>IA des H&eacute;ros</b> joue en premier, puis votre <b>Tour Overlord</b> s'ex&eacute;cute.</p>
 
-      <h3 style="font-size: 16px; font-weight: 700; padding-top: 10px">Zones, G&ecirc;ne &amp; Ligne de Vue</h3>
+      <!-- 2. PLATEAU -->
+      <h3 style="font-size: 16px; font-weight: 700; padding-top: 10px">2. Plateau : Zones vs Tuiles de Rivi&egrave;re</h3>
+      <p>Distinction importante entre <b>Zone</b> et <b>Tuile</b> :</p>
       <ul>
-        <li>Vous connaissez d&egrave;s le tour <const>1</const> l'emplacement exact de la Captive (<var>captiveZone</var>). Les H&eacute;ros d&eacute;butent avec un objet et ouvrir un Coffre (<action>MANIP</action>, <const>1</const> gemme) octroie : <i>Potion de vie</i>, <i>Armure de cuir</i>, <i>Cotte de maille</i>, <i>Hache de bataille</i>, <i>Arbal&egrave;te</i> ou <i>Orbe explosif</i> ; leur poids r&eacute;duit leurs PM.</li>
-        <li><b>Saturation des Zones :</b> chaque zone contient au maximum <const>5</const> figurines vivantes dans une <b>Hutte</b> (<var>zoneType</var> = <const>1</const>) et <const>6</const> en zone ouverte. Si une zone de renfort est satur&eacute;e, le renfort bascule vers une zone adjacente non satur&eacute;e.</li>
-        <li><b>Ligne de Vue :</b> sym&eacute;trique : valide &agrave; port&eacute;e <const>2</const> (<const>ARCHER</const>, <const>BOSS</const>) si m&ecirc;me zone, voisine, ou s&eacute;par&eacute;es par une zone ouverte <var>mid</var> sans qu'aucune extr&eacute;mit&eacute; ne soit une Hutte.</li>
-        <li>Chaque ennemi &eacute;veill&eacute; bloque les H&eacute;ros par la <b>G&ecirc;ne</b> (<const>+1</const> co&ucirc;t de sortie par ennemi), et r&eacute;ciproquement pour vos troupes.</li>
+        <li><b>Zone :</b> salle ou cour sur la grille <var>cols</var> &times; <var>rows</var> (<var>zoneId</var> = <var>gy</var> &times; <var>cols</var> + <var>gx</var>). Les passages (Nord, Est, Sud, Ouest) sont fournis par le masque binaire 4 bits <var>exitsMask</var> (<const>1</const> = ouvert, <const>0</const> = mur).</li>
+        <li><b>Tuile de Rivi&egrave;re :</b> carte de commandement de votre file (<b>Rivi&egrave;re Runique</b>) pour activer un groupe d'unit&eacute;s ou l'<const>EVENT</const> de renforts.</li>
+        <li><b>Saturation :</b> capacit&eacute; max en <b>unit&eacute;s</b> vivantes (H&eacute;ros + ennemis). Si une zone de renfort est satur&eacute;e, le renfort bascule vers une voisine libre si possible.</li>
       </ul>
 
-      <h3 style="font-size: 16px; font-weight: 700; padding-top: 10px">Rivi&egrave;re Runique, Dragage &amp; Renforts</h3>
+      <table style="border-collapse: collapse; width: 100%; margin: 8px 0; font-size: 13px;">
+        <thead>
+          <tr>
+            <th style="border: 1px solid #94a3b8; padding: 6px; text-align: left;">Type (<var>zoneType</var>)</th>
+            <th style="border: 1px solid #94a3b8; padding: 6px; text-align: center;">Capacit&eacute;</th>
+            <th style="border: 1px solid #94a3b8; padding: 6px; text-align: center;">Ligne de Vue</th>
+            <th style="border: 1px solid #94a3b8; padding: 6px; text-align: left;">R&ocirc;le &amp; Rep&egrave;re visuel</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td style="border: 1px solid #94a3b8; padding: 6px;">&#x1F3F0; <b>Clairi&egrave;re</b> (<const>0</const>)</td>
+            <td style="border: 1px solid #94a3b8; padding: 6px; text-align: center;"><const>6</const> unit&eacute;s</td>
+            <td style="border: 1px solid #94a3b8; padding: 6px; text-align: center;">Libre</td>
+            <td style="border: 1px solid #94a3b8; padding: 6px;">Cour pav&eacute;e ouverte ; peut abriter un Coffre.</td>
+          </tr>
+          <tr>
+            <td style="border: 1px solid #94a3b8; padding: 6px;">&#x1F6D6; <b>Hutte</b> (<const>1</const>)</td>
+            <td style="border: 1px solid #94a3b8; padding: 6px; text-align: center;"><const>5</const> unit&eacute;s</td>
+            <td style="border: 1px solid #94a3b8; padding: 6px; text-align: center;">Bloqu&eacute;e</td>
+            <td style="border: 1px solid #94a3b8; padding: 6px;">Cache la Captive (connue via <var>captiveZone</var> d&egrave;s le tour <const>1</const>).</td>
+          </tr>
+          <tr>
+            <td style="border: 1px solid #94a3b8; padding: 6px;">&#x1F52E; <b>Sanctuaire</b> (<const>2</const>)</td>
+            <td style="border: 1px solid #94a3b8; padding: 6px; text-align: center;"><const>6</const> unit&eacute;s</td>
+            <td style="border: 1px solid #94a3b8; padding: 6px; text-align: center;">Libre</td>
+            <td style="border: 1px solid #94a3b8; padding: 6px;">Salle runique violette de votre Boss.</td>
+          </tr>
+          <tr>
+            <td style="border: 1px solid #94a3b8; padding: 6px;">&#x1F6AA; <b>Sortie</b> (<const>3</const>)</td>
+            <td style="border: 1px solid #94a3b8; padding: 6px; text-align: center;"><const>6</const> unit&eacute;s</td>
+            <td style="border: 1px solid #94a3b8; padding: 6px; text-align: center;">Libre</td>
+            <td style="border: 1px solid #94a3b8; padding: 6px;">Arche bleue d'extraction vis&eacute;e par les H&eacute;ros.</td>
+          </tr>
+          <tr>
+            <td style="border: 1px solid #94a3b8; padding: 6px;">&#x1FA78; <b>Renforts</b> (<const>4</const>)</td>
+            <td style="border: 1px solid #94a3b8; padding: 6px; text-align: center;"><const>6</const> unit&eacute;s</td>
+            <td style="border: 1px solid #94a3b8; padding: 6px; text-align: center;">Libre</td>
+            <td style="border: 1px solid #94a3b8; padding: 6px;">Pentagramme rouge d'apparition des renforts (<action>REINFORCE</action>).</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <!-- 3. UNITES -->
+      <h3 style="font-size: 16px; font-weight: 700; padding-top: 10px">3. Unit&eacute;s &amp; Caract&eacute;ristiques</h3>
       <ul>
-        <li>R&eacute;cup&eacute;ration en d&eacute;but de tour : jusqu'&agrave; <var>recoverRate</var> gemmes de <var>overlordFatigue</var> reviennent dans <var>overlordReserve</var>.</li>
-        <li><b>Activer (<const>0..2</const> tuiles/tour) :</b> <action>ACTIVATE <var>tileId</var></action> paie le co&ucirc;t de position (<const>1..tileCount</var>) et renvoie la tuile tout &agrave; droite, d&eacute;calant les autres vers la gauche.</li>
-        <li><b>Drager (<const>2</const> gemmes) :</b> <action>DREDGE <var>tileId</var></action> retire d&eacute;finitivement une tuile morte (<var>tileState</var> = <const>2</const>), lib&eacute;rant la Rivi&egrave;re mais emp&ecirc;chant ses renforts.</li>
-        <li><b>EVENT &amp; Renforts :</b> activer <const>EVENT</const> octroie <var>reinforcePower</var> points pour r&eacute;invoquer des sbires sur une zone <var>zoneType</var> = <const>4</const> via <action>REINFORCE <var>tileId</var> <var>spawnZoneId</var></action>.</li>
+        <li><b>Vos unit&eacute;s :</b> <const>GUARD</const> (<const>2</const> u., <const>2</const> PV, Arm.<const>1</const>, Atq <const>3</const> M&ecirc;l&eacute;e, Renf.<const>2</const>), <const>ARCHER</const> (<const>2</const> u., <const>1</const> PV, Arm.<const>0</const>, Atq <const>3</const> LdV, Renf.<const>2</const>), <const>BEAST</const> (<const>2</const> u., <const>2</const> PV, Arm.<const>0</const>, Atq <const>2</const>, Mvt <const>3</const>, Renf.<const>2</const>), <const>BRUTE</const> (<const>1</const> u., <const>5</const> PV, Arm.<const>2</const>, Atq <const>4</const>, Renf.<const>3</const>), <const>BOSS</const> (<const>1</const> u., <const>10</const> PV, Arm.<const>2</const>, Atq <const>4</const> LdV).</li>
+        <li><b>H&eacute;ros IA :</b> les H&eacute;ros ouvrent des Coffres (<i>Potion de vie</i>, <i>Armure de cuir</i>, <i>Cotte de maille</i>, <i>Hache de bataille</i>, <i>Arbal&egrave;te</i>, <i>Orbe explosif</i>) et subissent l'encombrement selon leur charge.</li>
       </ul>
 
-      <h3 style="font-size: 16px; font-weight: 700; padding-top: 10px">L&eacute;gende des Zones &amp; Ic&ocirc;nes</h3>
+      <!-- 4. ORDRE DES EVENEMENTS -->
+      <h3 style="font-size: 16px; font-weight: 700; padding-top: 10px">4. D&eacute;roulement d'un Tour</h3>
       <ul>
-        <li>&#x1F3F0; <b>Clairi&egrave;re (<var>zoneType</var> = <const>0</const>) :</b> Cour pav&eacute;e ouverte (capacit&eacute; <const>6</const>, Ligne de Vue libre).</li>
-        <li>&#x1F6D6;&#x1F525; <b>Hutte (<var>zoneType</var> = <const>1</const>) :</b> Toit en bois ferm&eacute; (capacit&eacute; <const>5</const>, bloque la Ligne de Vue). Torche allum&eacute;e = non fouill&eacute;e ; att&eacute;nu&eacute;e = fouill&eacute;e.</li>
-        <li>&#x1F52E; <b>Sanctuaire (<var>zoneType</var> = <const>2</const>) :</b> Salle runique violette de votre Boss (capacit&eacute; <const>6</const>).</li>
-        <li>&#x1F6AA; <b>Sortie (<var>zoneType</var> = <const>3</const>) :</b> Arche bleue d'extraction vis&eacute;e par les H&eacute;ros (capacit&eacute; <const>6</const>).</li>
-        <li>&#x1FA78; <b>Zone de Renforts (<var>zoneType</var> = <const>4</const>) :</b> Pentagramme rouge o&ugrave; r&eacute;invoquer vos sbires via <action>REINFORCE</action> (capacit&eacute; <const>6</const>).</li>
-        <li>&#x1F4E6;&#x1F451; <b>Ic&ocirc;nes d'action &amp; Captive :</b> Coffres ; m&eacute;daillon dor&eacute; pour la <b>Captive</b> (visible d&egrave;s sa d&eacute;couverte) ; &#x2694;&#xFE0F; <b>&Eacute;p&eacute;es crois&eacute;es</b> = attaque en m&ecirc;l&eacute;e, &#x1F3F9; <b>Fl&egrave;che enflamm&eacute;e</b> = attaque &agrave; distance, &#x1F48E; <b>Gemme &eacute;meraude</b> = r&eacute;cup&eacute;ration / manipulation / renfort.</li>
-        <li>&#x1F537;&#x1F7E1;&#x1FA78;&#x1F6E1;&#xFE0F; <b>Ic&ocirc;nes des panneaux H&eacute;ros &amp; Overlord (infobulle au survol) :</b> Sur les portraits <b>H&eacute;ros</b> : Gemme bleue = R&eacute;serve, Gemme ambre = Fatigue, Goutte = Blessures/Total, Bouclier = Armure, Botte ail&eacute;e = Mouvement gratuit, &Eacute;p&eacute;es = Effort max (M&ecirc;l&eacute;e/Distance), badge Captive et objet &eacute;quip&eacute;. Sur le panneau <b>Overlord</b> : Gemme rouge = R&eacute;serve, Gemme ambre = Fatigue, Fl&egrave;che verte = R&eacute;cup&eacute;ration/tour, &Eacute;clair = Activations (/2), &Eacute;toile runique = Renforts, Couronne = PV du Boss et <b>Frise des Tours (<const>10</const>&ndash;<const>11</const> tours)</b> indiquant le seuil de victoire de l'Overlord.</li>
-        <li>Activez le mode <b>GEOMETRIC DEBUG</b> (toggle <b>RENDER MODE</b>) pour afficher les tags de zones (<const>z0</const>, <const>HUT?</const>, <const>HUT(ok)</const>, <const>REINF</const>, <const>EXIT</const>, <const>SANCTUM</const>) et les badges d'unit&eacute;s.</li>
+        <li><b>1. Tour de l'IA H&eacute;ros :</b> postures, d&eacute;placements, combats, fouilles et coffres.</li>
+        <li><b>2. Contr&ocirc;le d'&eacute;vasion :</b> si le Boss est mort et qu'un porteur atteint la Sortie, les H&eacute;ros gagnent imm&eacute;diatement.</li>
+        <li><b>3. Votre Tour Overlord :</b> r&eacute;cup&eacute;ration de <var>recoverRate</var> gemmes, puis <action>DREDGE</action>, <action>ACTIVATE</action> (<const>0..2</const>), <action>REINFORCE</action>, <action>MOVE</action>, <action>ATTACK</action>.</li>
+        <li><b>4. Fin de round :</b> victoire si tous les H&eacute;ros meurent ou si le round <var>maxRounds</var> s'ach&egrave;ve.</li>
       </ul>
 
-      <!-- VICTORY CONDITIONS -->
+      <!-- 5. COMBAT & MOUVEMENT -->
+      <h3 style="font-size: 16px; font-weight: 700; padding-top: 10px">5. Combat, G&ecirc;ne &amp; Ligne de Vue</h3>
+      <ul>
+        <li><b>G&ecirc;ne :</b> quitter une zone avec <var>H</var> H&eacute;ros vivants co&ucirc;te <const>1</const> + <var>H</var> PM ; vos unit&eacute;s &eacute;veill&eacute;es (<var>slumbering</var> = <const>0</const>) g&ecirc;nent sym&eacute;triquement les H&eacute;ros.</li>
+        <li><b>Ligne de Vue :</b> sym&eacute;trique &agrave; port&eacute;e <const>2</const> (<const>ARCHER</const>, <const>BOSS</const>) si m&ecirc;me zone, voisines, ou s&eacute;par&eacute;es par une zone ouverte <var>mid</var> sans Hutte.</li>
+        <li><b>D&eacute;g&acirc;ts :</b> inflige max(<const>0</const>, <var>atkPower</var> &minus; armure totale) blessures permanentes (<var>reserve</var> puis <var>fatigue</var>).</li>
+      </ul>
+
+      <!-- 6. ECONOMIE OVERLORD -->
+      <h3 style="font-size: 16px; font-weight: 700; padding-top: 10px">6. &Eacute;conomie Overlord &amp; Rivi&egrave;re Runique</h3>
+      <ul>
+        <li>R&eacute;cup&eacute;rez jusqu'&agrave; <var>recoverRate</var> gemmes de <var>overlordFatigue</var> vers <var>overlordReserve</var> en d&eacute;but de tour.</li>
+        <li>Activer une tuile paie son <var>slotCost</var> (<const>1..riverLength</var>) et la renvoie tout &agrave; droite ; <action>DREDGE</action> (<const>2</const> gemmes) supprime une tuile morte (<var>tileState</var> = <const>2</const>) ; <const>EVENT</const> octroie <var>reinforcePower</var> points de renfort.</li>
+      </ul>
+
+      <!-- 7. ACTIONS -->
+      <h3 style="font-size: 16px; font-weight: 700; padding-top: 10px">7. Actions disponibles &amp; Viewer</h3>
+      <ul>
+        <li><action>DREDGE <var>tileId</var></action>, <action>ACTIVATE <var>tileId</var></action>, <action>REINFORCE <var>tileId</var> <var>spawnZoneId</var></action>, <action>MOVE <var>enemyId</var> <var>zoneId</var></action>, <action>ATTACK <var>enemyId</var> <var>heroId</var></action>, <action>PASS</action>.</li>
+        <li>Activez <b>GEOMETRIC DEBUG</b> dans le viewer pour voir les IDs de zones et survolez les ic&ocirc;nes pour les infobulles.</li>
+      </ul>
+
+      <!-- 8. CONDITIONS & PROTOCOLE -->
       <div class="statement-victory-conditions">
         <div class="icon victory"></div>
         <div class="blk">
@@ -55,7 +121,6 @@
         </div>
       </div>
 
-      <!-- DEFEAT CONDITIONS -->
       <div class="statement-lose-conditions">
         <div class="icon lose"></div>
         <div class="blk">
@@ -76,17 +141,22 @@
     <div class="blk">
       <div class="title">Entr&eacute;es d'initialisation &amp; de tour</div>
       <div class="text">
-        <p><span class="statement-lineno">Initialisation :</span> <var>role</var>, <var>maxRounds</var>, <var>cols</var>, <var>rows</var>, <var>zoneCount</var>, <var>heroCount</var>, <var>tileCount</var>, <var>recoverRate</var>, <var>reinforcePower</var>, suivis des lignes Zones, H&eacute;ros et Tuiles.</p>
-        <p><span class="statement-lineno">Tour :</span> <var>round</var>, <var>captiveState</var>, <var>captiveZone</var>, <var>overlordReserve</var>, <var>overlordFatigue</var>, puis H&eacute;ros, Tuiles de Rivi&egrave;re, Ennemis actifs et Points d'int&eacute;r&ecirc;t.</p>
+        <p><span class="statement-lineno">Ligne 1 :</span> <var>role</var>, <var>maxRounds</var>, <var>cols</var>, <var>rows</var>, <var>zoneCount</var>, <var>heroCount</var>, <var>tileCount</var>, <var>recoverRate</var>, <var>reinforcePower</var>.</p>
+        <p><span class="statement-lineno"><var>zoneCount</var> lignes suivantes (ordre ligne par ligne, <var>zoneId</var> = <var>gy</var> &times; <var>cols</var> + <var>gx</var>) :</span> <var>gx</var>, <var>gy</var>, <var>zoneType</var>, <var>exitsMask</var> (4 bits <const>NESO</const>, <const>1</const>=passage, <const>0</const>=mur).</p>
+        <p><span class="statement-lineno">Puis :</span> lignes H&eacute;ros (<var>heroCount</var>) et Tuiles (<var>tileCount</var>).</p>
+        <p><span class="statement-lineno">Tour :</span> <var>round</var>, <var>captiveState</var>, <var>captiveZone</var>, <var>overlordReserve</var>, <var>overlordFatigue</var>, puis H&eacute;ros, Tuiles, Ennemis actifs et Points d'int&eacute;r&ecirc;t.</p>
       </div>
     </div>
     <div class="blk">
-      <div class="title">Sortie pour un tour</div>
+      <div class="title">Sortie &amp; Contraintes</div>
       <div class="text">
-        <p><span class="statement-lineno">Une seule ligne</span> s&eacute;par&eacute;e par des points-virgules :</p>
-        <ul>
-          <li><action>DREDGE <var>tileId</var></action>, <action>ACTIVATE <var>tileId</var></action>, <action>MOVE <var>enemyId</var> <var>zoneId</var></action>, <action>ATTACK <var>enemyId</var> <var>heroId</var></action>, <action>REINFORCE <var>tileId</var> <var>spawnZoneId</var></action>, <action>PASS</action></li>
-        </ul>
+        <p><span class="statement-lineno">Une seule ligne</span> d'ordres s&eacute;par&eacute;s par des points-virgules (<action>MSG <var>texte</var></action> optionnel).</p>
+        <const>20</const> &le; <var>zoneCount</var> &le; <const>24</const><br>
+        <const>2</const> &le; <var>heroCount</var> &le; <const>3</const><br>
+        <const>6</const> &le; <var>tileCount</var> &le; <const>8</const><br>
+        <const>10</const> &le; <var>maxRounds</var> &le; <const>11</const><br>
+        Temps premier tour &le; <const>1000</const> ms<br>
+        Temps par tour &le; <const>50</const> ms
       </div>
     </div>
   </div>
