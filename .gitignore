@@ -9,6 +9,7 @@ target/
 # Private local reference solutions, hidden validators, and JUnit harness
 src/test/java/Solution.java
 src/test/java/com/codingame/game/*PuzzleTest.java
+src/test/java/com/codingame/game/Review5D1NLFixesTest.java
 pom-test.xml
 config/test5.json
 config/test6.json
